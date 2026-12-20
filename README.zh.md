@@ -12,9 +12,25 @@
 
 一页看懂架构：[docs/architecture.html](docs/architecture.html)（俄文）。
 
-与 CopilotKit OpenDots 的对比：[docs/reference/opendots-comparison.md](docs/reference/opendots-comparison.md)（英文）。
-
 基于 Paddock 网页控制台（MIT）：四窗格控制台在 `/`，Dot 在 `/dot`。
+
+## OpenComma 与 OpenDots
+
+[OpenDots](https://github.com/CopilotKit/OpenDots) 是 CopilotKit 的 Dots 风格开源模板，自 2026-12-19 起不再维护，已作为皮肤并入 OpenBot。
+
+| | **OpenComma** | **OpenDots** |
+|---|---|---|
+| 智能体引擎 | 未修改的 Codex CLI | 基于 TanStack AI + CopilotKit runtime 的自研循环 |
+| 对话存放位置 | 你自己的服务器 | CopilotKit Intelligence（云端，或需登录 CopilotKit 的本地版） |
+| 关于你的记忆 | markdown + git 本体：人物、项目、习惯、目标 | 用户设定的偏好 + 通过 Intelligence 学到的技能 |
+| 后台工作 | cron 任务：数据源、观察、晨报、夜间整理 | 定时轮次，审查后重试 |
+| 接入其他工具 | **ACP**：bb、Zed、JetBrains、Orca | 通过 Channels SDK 接入 Slack |
+| 隔离 | 每用户一个容器、gVisor、仅经 egress 出网 | 应用与浏览器分容器，按工具授权 |
+| 模型 API 被屏蔽时 | 带故障切换的代理链 | 未涉及 |
+| 用户 | 多用户，2FA | 单一所有者 |
+| 语音、页面 | 无 | 通话、带页面编辑器的 Spaces |
+
+完整对比及可借鉴之处：[docs/reference/opendots-comparison.md](docs/reference/opendots-comparison.md)（英文）。
 
 ## 目录结构
 

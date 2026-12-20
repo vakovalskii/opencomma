@@ -12,9 +12,25 @@
 
 Архитектура одной страницей: [docs/architecture.html](docs/architecture.html).
 
-Чем OpenComma отличается от CopilotKit OpenDots: [docs/reference/opendots-comparison.ru.md](docs/reference/opendots-comparison.ru.md).
-
 Основа — веб-кокпит Paddock (MIT): кокпит на 4 чата лежит на `/`, Dot — на `/dot`.
+
+## OpenComma и OpenDots
+
+[OpenDots](https://github.com/CopilotKit/OpenDots) — открытый шаблон агентов в духе Dots от CopilotKit. С 19.12.2026 не развивается, живёт как скин в OpenBot.
+
+| | **OpenComma** | **OpenDots** |
+|---|---|---|
+| Движок агента | Codex CLI без изменений | свой цикл на TanStack AI + CopilotKit runtime |
+| Где переписки | на вашем сервере | CopilotKit Intelligence (облако или локально со входом в CopilotKit) |
+| Память о вас | онтология в markdown + git: люди, проекты, привычки, цели | заданные пользователем предпочтения + скиллы через Intelligence |
+| Работа в фоне | cron-задачи: источники, наблюдение, утренний бриф, ночная уборка | ходы по расписанию с повтором после проверки |
+| Подключение к инструментам | **ACP**: bb, Zed, JetBrains, Orca | Slack через Channels SDK |
+| Изоляция | контейнер на пользователя, gVisor, выход только через egress | отдельные контейнеры приложения и браузера, права на инструменты |
+| Закрытые API моделей | цепочка прокси с переключением | не описано |
+| Пользователи | несколько, 2FA | один владелец |
+| Голос, страницы | нет | звонки, Spaces с редактором страниц |
+
+Полное сравнение и что берём у них: [docs/reference/opendots-comparison.ru.md](docs/reference/opendots-comparison.ru.md).
 
 ## Что внутри
 

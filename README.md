@@ -12,9 +12,25 @@
 
 Architecture on one page: [docs/architecture.html](docs/architecture.html).
 
-How OpenComma differs from CopilotKit OpenDots: [docs/reference/opendots-comparison.md](docs/reference/opendots-comparison.md).
-
 Built on the Paddock web cockpit (MIT): the four-chat cockpit is at `/`, Dot is at `/dot`.
+
+## OpenComma vs OpenDots
+
+[OpenDots](https://github.com/CopilotKit/OpenDots) is CopilotKit's open Dots-style template; it has been unmaintained since 2026-12-19 and lives on as a skin in OpenBot.
+
+| | **OpenComma** | **OpenDots** |
+|---|---|---|
+| Agent engine | unmodified Codex CLI | its own loop on TanStack AI + CopilotKit runtime |
+| Where conversations live | your server | CopilotKit Intelligence (cloud, or local with a CopilotKit sign-in) |
+| Memory about you | markdown + git ontology: people, projects, habits, goals | user-set preferences + skills learned through Intelligence |
+| Background work | cron jobs: sources, observe, morning brief, nightly cleanup | scheduled turns with retry after review |
+| Plug into other tools | **ACP**: bb, Zed, JetBrains, Orca | Slack via Channels SDK |
+| Isolation | container per user, gVisor, egress proxy only | separate app and browser containers, per-tool permissions |
+| Blocked model APIs | proxy chain with failover | not covered |
+| Users | many, 2FA | single owner |
+| Voice, pages | no | calls, Spaces with a page editor |
+
+Full comparison and what we borrow from it: [docs/reference/opendots-comparison.md](docs/reference/opendots-comparison.md).
 
 ## What's inside
 
