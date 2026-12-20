@@ -12,7 +12,7 @@
 
 一页看懂架构：[docs/architecture.html](docs/architecture.html)（俄文）。
 
-与 CopilotKit OpenDots 的对比：[docs/reference/opendots-comparison.md](docs/reference/opendots-comparison.md)（俄文）。
+与 CopilotKit OpenDots 的对比：[docs/reference/opendots-comparison.md](docs/reference/opendots-comparison.md)（英文）。
 
 基于 Paddock 网页控制台（MIT）：四窗格控制台在 `/`，Dot 在 `/dot`。
 

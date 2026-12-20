@@ -12,7 +12,7 @@
 
 Архитектура одной страницей: [docs/architecture.html](docs/architecture.html).
 
-Чем OpenComma отличается от CopilotKit OpenDots: [docs/reference/opendots-comparison.md](docs/reference/opendots-comparison.md).
+Чем OpenComma отличается от CopilotKit OpenDots: [docs/reference/opendots-comparison.ru.md](docs/reference/opendots-comparison.ru.md).
 
 Основа — веб-кокпит Paddock (MIT): кокпит на 4 чата лежит на `/`, Dot — на `/dot`.
 
