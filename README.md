@@ -10,6 +10,8 @@
 
 Архитектура одной страницей: [docs/architecture.html](docs/architecture.html).
 
+Чем OpenComma отличается от CopilotKit OpenDots: [docs/reference/opendots-comparison.md](docs/reference/opendots-comparison.md).
+
 Основа — веб-кокпит Paddock (MIT): кокпит на 4 чата лежит на `/`, Dot — на `/dot`.
 
 ## Что внутри
@@ -50,6 +52,7 @@
 ```bash
 git clone https://github.com/<you>/opencomma && cd opencomma
 mkdir -p secrets/egress && cp docs/ops/web.env.example secrets/web.env   # PUBLIC_URL, BETTER_AUTH_SECRET
+cp docs/ops/gost.yaml.example secrets/egress/gost.yaml                     # прокси: см. «Прокси»
 ./add-user.sh me --admin            # токены харнесса и интеграции, users/me.yml
 EDGE_BIND=127.0.0.1 docker compose up -d --build
 docker compose exec web npm run create-user -- me@hub.local '<пароль>'
@@ -58,6 +61,17 @@ docker compose exec web npm run create-user -- me@hub.local '<пароль>'
 Затем откройте `https://dot.example.com/dot`.
 
 Подробнее: [docs/ops/deploy.md](docs/ops/deploy.md) (деплой унаследован от Paddock).
+
+## Прокси (egress)
+
+Харнессы, веб и браузер выходят в интернет только через контейнер `egress` (gost). У самих харнессов внешней сети нет: они живут в `internal`-сети.
+- **Конфиг**: `mkdir -p secrets/egress && cp docs/ops/gost.yaml.example secrets/egress/gost.yaml`.
+- **Режимы**:
+  - напрямую, если ВМ стоит там, где API моделей доступны: уберите `chain`;
+  - через цепочку внешних HTTP/SOCKS5-прокси с переключением, если API закрыты.
+- **Всегда закрыты**: LAN, хост и метаданные облака (`169.254.169.254`).
+- **Управление**: прокси правятся на лету в UI (Настройки → Прокси) через API gost `:18080`. Пароль от API задаётся в двух местах: в `gost.yaml` и в `secrets/web.env` (`GOST_API_PASS`).
+- **Проверено с gost 3.3.2**: внешний сайт отвечает 200, LAN и метаданные — 503.
 
 ## Подключить агента к IDE (ACP)
 

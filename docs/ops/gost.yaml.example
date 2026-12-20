@@ -1,0 +1,54 @@
+# secrets/egress/gost.yaml — единственный выход в интернет для харнессов, веба и браузера.
+# Скопируйте: mkdir -p secrets/egress && cp docs/ops/gost.yaml.example secrets/egress/gost.yaml
+#
+# Два режима:
+#  - ВМ там, где API моделей доступны напрямую: удалите chain из handler (и блок chains) — gost выпускает сам.
+#  - ВМ там, где API заблокированы: перечислите внешние прокси в chains; fifo = по порядку, упавший узел
+#    выключается на 60 с. Меню «Прокси» в UI правит этот список на лету через API :18080.
+services:
+  - name: http
+    addr: ":8080"
+    handler:
+      type: http
+      chain: upstream
+      bypass: private          # в LAN, на хост и в метадату облака агенту нельзя
+    listener:
+      type: tcp
+
+bypasses:
+  - name: private
+    matchers:
+      - 10.0.0.0/8
+      - 172.16.0.0/12
+      - 192.168.0.0/16
+      - 127.0.0.0/8
+      - 169.254.0.0/16         # 169.254.169.254 — метадата облака
+      - 100.64.0.0/10
+
+chains:
+  - name: upstream
+    hops:
+      - name: hop-0
+        selector:
+          strategy: fifo
+          maxFails: 1
+          failTimeout: 60s
+        nodes:
+          - name: proxy-1
+            addr: proxy1.example.com:3128
+            connector:
+              type: http
+              auth: { username: user, password: change-me }
+            dialer: { type: tcp }
+          - name: proxy-2
+            addr: proxy2.example.com:1080
+            connector:
+              type: socks5
+              auth: { username: user, password: change-me }
+            dialer: { type: tcp }
+
+api:
+  addr: ":18080"
+  pathPrefix: /api
+  accesslog: false
+  auth: { username: hub, password: change-me }   # тот же пароль в secrets/web.env: GOST_API_PASS
