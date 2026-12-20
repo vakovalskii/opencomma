@@ -1,0 +1,66 @@
+# Шаблон пользователя: add-user.sh подставляет __USER__.
+services:
+  web:
+    volumes:
+      - proactive-__USER__:/proactive/__USER__:ro
+  harness-__USER__:
+    build: ./harness
+    image: opencomma-harness
+    depends_on: [egress]
+    # gVisor: на хосте с runsc ставь HARNESS_RUNTIME=runsc в .env (см. README, «Изоляция»).
+    runtime: ${HARNESS_RUNTIME:-runc}
+    environment:
+      HTTPS_PROXY: http://egress:8080
+      HTTP_PROXY: http://egress:8080
+      NO_PROXY: localhost,127.0.0.1
+    volumes:
+      - harness-home-__USER__:/home/codex/.codex
+      - workspace-__USER__:/workspace
+      - ./secrets/tokens/__USER__.token:/run/secrets/ws-token:ro
+      # __ADMIN_MOUNT__
+    networks: [core]
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 6g
+    cpus: 4
+    pids_limit: 1024
+
+  proactive-__USER__:
+    build: ./proactive
+    image: opencomma-proactive
+    depends_on: [harness-__USER__]
+    environment:
+      OPENCOMMA_USER: __USER__
+    volumes:
+      - proactive-__USER__:/data/proactive
+      - ./secrets/tokens/__USER__.token:/run/secrets/tokens/__USER__.token:ro
+    networks: [core]
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.25
+
+  # Живая сессия Telegram/Bitrix в браузере: docker compose --profile browser up -d browser-__USER__.
+  # Вход — один раз по QR через KasmVNC: ssh -L 3001:<ip контейнера>:3000 host, затем http://localhost:3001.
+  # Профиль остаётся в томе; агент читает вкладки через CDP (browser-__USER__:9222) из харнесса.
+  browser-__USER__:
+    image: lscr.io/linuxserver/chromium:latest
+    profiles: [browser]
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      CHROME_CLI: --remote-debugging-address=0.0.0.0 --remote-debugging-port=9222 --proxy-server=http://egress:8080
+    volumes:
+      - browser-__USER__:/config
+    networks: [core]
+    shm_size: 1g
+    mem_limit: 2g
+    restart: unless-stopped
+
+volumes:
+  browser-__USER__: {}
+  proactive-__USER__: {}
+  harness-home-__USER__: {}
+  workspace-__USER__: {}

@@ -1,0 +1,9 @@
+{
+  "name": "opencomma-acp",
+  "version": "0.1.0",
+  "description": "Your OpenComma Dot as a stdio ACP agent for bb, Zed, JetBrains, Orca and any ACP client",
+  "type": "module",
+  "bin": { "opencomma-acp": "opencomma-acp.mjs" },
+  "dependencies": { "ws": "^8.18.0" },
+  "license": "MIT"
+}

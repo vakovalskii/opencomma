@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenComma — архитектура</title>
+<meta name="claude:search" content="Одностраничник с архитектурой OpenComma: открытого self-hosted агента в духе Dots, который работает в фоне поверх Codex CLI. Две части: бизнесовый слой (что получает человек) и инфраструктурный (контейнеры, ACP, gVisor, ВМ). Схема потоков данных, список контейнеров, регулярные задачи и точки интеграции с IDE.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e9eef1);--mut:light-dark(#4a5560,#9fb0ba);--red:#e3120b;--sl:light-dark(#2e6f8e,#6fb0cf);--pan:light-dark(#e3ecf0,#1a2830);--rule:light-dark(#cfd8dd,#2a3a44)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1240px;margin:0 auto;padding:0 20px}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;padding:6px 14px;font-size:14px}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,52px);margin:18px 0 12px}
+h2{font-size:clamp(26px,3.4vw,36px);margin:0 0 14px}
+.lead{font-size:18px;max-width:70ch;color:var(--mut);margin:0 0 24px}
+section{border-top:1px solid var(--rule);padding:36px 0}
+figure{margin:0 0 8px}svg{width:100%;height:auto;display:block;color:var(--ink)}
+figcaption{color:var(--mut);font-size:14px;margin-top:8px;max-width:80ch}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.p{background:var(--pan);padding:18px}
+.p b{display:block;font-size:17px;margin-bottom:4px}
+.p span{color:var(--mut);font-size:15px}
+.steps{display:grid;gap:10px;counter-reset:s}
+.steps div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;border-bottom:1px solid var(--rule);padding:8px 0}
+.steps code{color:var(--sl);font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}th{color:var(--mut);font-weight:600}
+.k{color:var(--red);font-weight:600}
+code{overflow-wrap:anywhere;font-size:14px}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.steps div{grid-template-columns:1fr}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="w">
+<header style="padding-top:24px">
+  <span class="tab">OpenComma · архитектура</span>
+  <h1>Личный агент, который работает, пока вы не смотрите</h1>
+  <p class="lead">Открытый self-hosted аналог Dots. Один агент на человека поверх неизменённого Codex CLI. Он сам читает ваши переписки, раскладывает их в онтологию «всё про вас» и приносит предложения в ленту. Снаружи к нему подключается любая IDE или оболочка по ACP.</p>
+</header>
+
+<figure>
+<svg viewBox="0 0 1200 560" role="img" aria-label="Поток: источники попадают в харнесс, проактивный планировщик раз в N минут запускает ход по ACP, агент пишет онтологию и инбокс, веб и IDE читают того же агента">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<!-- VM frame -->
+<rect x="250" y="20" width="700" height="520" fill="none" stroke="currentColor" stroke-dasharray="6 5" opacity=".5"/>
+<text x="262" y="42" font-weight="600">ВМ (Timeweb или любой VPS) · Docker + gVisor (runsc)</text>
+<!-- left: clients -->
+<text x="20" y="42" font-weight="600">Люди и инструменты</text>
+<rect x="20" y="60" width="190" height="56" fill="none" stroke="currentColor"/><text x="34" y="84">Браузер: Dot</text><text x="34" y="102" opacity=".7">лента + чат</text>
+<rect x="20" y="140" width="190" height="56" fill="none" stroke="currentColor"/><text x="34" y="164">bb · Zed · JetBrains</text><text x="34" y="182" opacity=".7">ACP-клиенты</text>
+<rect x="20" y="220" width="190" height="56" fill="none" stroke="currentColor"/><text x="34" y="244">Orca · терминал</text><text x="34" y="262" opacity=".7">opencomma-acp (stdio)</text>
+<text x="20" y="330" font-weight="600">Источники</text>
+<rect x="20" y="346" width="190" height="40" fill="none" stroke="currentColor"/><text x="34" y="371">Bitrix24 (вебхук im)</text>
+<rect x="20" y="394" width="190" height="40" fill="none" stroke="currentColor"/><text x="34" y="419">Telegram: экспорт / веб</text>
+<rect x="20" y="442" width="190" height="40" fill="none" stroke="currentColor"/><text x="34" y="467">ChatGPT: экспорт</text>
+<!-- edge/web -->
+<rect x="280" y="60" width="200" height="140" fill="none" stroke="currentColor"/><text x="294" y="84" font-weight="600">web</text>
+<text x="294" y="106">Next.js, вход 2FA</text><text x="294" y="126">/ws/codex — чат</text><text x="294" y="146">/acp — интеграции</text><text x="294" y="166">/api/proactive</text>
+<!-- harness -->
+<rect x="560" y="60" width="360" height="250" fill="none" stroke="#e3120b" stroke-width="2"/><text x="574" y="84" font-weight="600" fill="#e3120b">harness-&lt;user&gt; (gVisor)</text>
+<text x="574" y="110">Codex CLI app-server :4500 (ядро как есть)</text>
+<text x="574" y="132">codex-acp + ACP-мост :4600</text>
+<text x="574" y="154">скиллы kb-search / kb-curate (ontoship)</text>
+<text x="574" y="176">импортёры: bitrix24 · telegram · chatgpt</text>
+<rect x="580" y="196" width="320" height="96" fill="none" stroke="currentColor" opacity=".6"/>
+<text x="594" y="218">/workspace/me — онтология (md + git)</text>
+<text x="594" y="240" opacity=".75">people · projects · prefs · habits</text>
+<text x="594" y="260" opacity=".75">goals · days · inbox/proposals</text>
+<text x="594" y="280" opacity=".75">/workspace/sources — сырые переписки</text>
+<!-- proactive -->
+<rect x="280" y="250" width="200" height="110" fill="none" stroke="currentColor"/><text x="294" y="274" font-weight="600">proactive-&lt;user&gt;</text>
+<text x="294" y="296">cron: sources 15м</text><text x="294" y="316">observe 30м · morning 9:00</text><text x="294" y="336">curate 3:30</text>
+<!-- browser -->
+<rect x="560" y="350" width="170" height="70" fill="none" stroke="currentColor" stroke-dasharray="4 4"/><text x="574" y="374" font-weight="600">browser-&lt;user&gt;</text><text x="574" y="394">Chromium, CDP</text><text x="574" y="410" opacity=".7">вход в TG по QR</text>
+<!-- egress -->
+<rect x="760" y="350" width="160" height="70" fill="none" stroke="currentColor"/><text x="774" y="374" font-weight="600">egress</text><text x="774" y="394">gost, цепочка прокси</text>
+<rect x="280" y="420" width="200" height="60" fill="none" stroke="currentColor"/><text x="294" y="444" font-weight="600">edge</text><text x="294" y="464">nginx :8088 ← TLS на хосте</text>
+<text x="980" y="380">модели</text><text x="980" y="398" opacity=".7">OpenAI / свой</text><text x="980" y="416" opacity=".7">OpenAI-совместимый</text>
+<!-- arrows -->
+<g stroke="currentColor" fill="none" marker-end="url(#a)">
+<path d="M210 88H278"/><path d="M210 168H250V440H278"/><path d="M210 248H250"/>
+<path d="M480 110H558"/><path d="M480 160H558"/>
+<path d="M480 300H520V140H558"/>
+<path d="M210 410H540V260H578"/>
+<path d="M740 310V348"/>
+<path d="M920 385H975"/>
+<path d="M380 418V202"/>
+</g>
+<g font-size="12" opacity=".85">
+<text x="500" y="104">WS чат</text><text x="500" y="154">ACP</text><text x="488" y="222">ACP-ход</text><text x="380" y="512" text-anchor="middle">весь вход снаружи</text>
+<text x="420" y="405">импорт в sources</text><text x="748" y="334">CDP</text><text x="925" y="376">HTTPS</text>
+</g>
+</g>
+</svg>
+<figcaption>Агент один: веб-чат, IDE и фоновые задачи говорят с тем же харнессом и той же онтологией. Наружу харнесс выходит только через egress, внутрь — только через edge и web.</figcaption>
+</figure>
+
+<section>
+<h2>Бизнесовый слой: что получает человек</h2>
+<div class="g">
+  <div class="p"><b>Один Dot вместо выбора модели</b><span>Берётся верхняя модель провайдера и предпоследний уровень reasoning: сильно, но без самого дорогого режима. Настраивать нечего.</span></div>
+  <div class="p"><b>Работает в фоне</b><span>Каждые 15–30 минут сам подтягивает переписки и обновляет память, утром приносит 1–3 дела. Результаты появляются в ленте с пометкой «в фоне».</span></div>
+  <div class="p"><b>Знает всё про вас</b><span>Онтология в markdown + git: люди, проекты, предпочтения, привычки, цели, дни. Её можно прочитать, поправить и откатить. Отметку «проверено человеком» ставит только сам человек.</span></div>
+  <div class="p"><b>Подключаете свою жизнь</b><span>Bitrix24 по вебхуку, архив Telegram и ChatGPT из экспорта, живой Telegram через браузер, в который вы один раз входите по QR.</span></div>
+  <div class="p"><b>В любом инструменте</b><span>Тот же агент в bb, Zed, JetBrains и Orca через <code>opencomma-acp</code>. Память общая, потому что агент один.</span></div>
+  <div class="p"><b>Безопасные границы</b><span>Сам ничего не отправляет, не удаляет, не платит и не пушит. Всё, что требует действия, кладёт предложением в инбокс. Деструктивные команды всегда ждут подтверждения.</span></div>
+</div>
+</section>
+
+<section>
+<h2>Как проходит один фоновый ход</h2>
+<div class="steps">
+  <div><code>cron</code><span>proactive-&lt;user&gt; раз в минуту сверяет расписание задач из <code>jobs.json</code>.</span></div>
+  <div><code>ACP</code><span>Открывает WebSocket к мосту харнесса, вызывает <code>initialize → session/new → session/prompt</code> с общей инструкцией и текстом задачи.</span></div>
+  <div><code>codex-acp</code><span>Мост запускает адаптер, тот ведёт обычный ход Codex: shell, скиллы ontoship, импортёры.</span></div>
+  <div><code>permissions</code><span>Без человека разрешается только «один раз». Всё остальное получает отказ, и агент пишет предложение в инбокс.</span></div>
+  <div><code>git commit</code><span>Изменения онтологии коммитятся в <code>/workspace/me</code>. Ответ сохраняется в <code>runs/&lt;job&gt;/</code>, веб показывает его в ленте.</span></div>
+</div>
+</section>
+
+<section>
+<h2>Инфраструктурный слой</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Контейнер</th><th>Что делает</th><th>Сеть</th><th>Изоляция</th></tr></thead>
+<tbody>
+<tr><td>edge</td><td>nginx, единственный порт наружу, TLS снимает хост (Caddy/Traefik)</td><td>outside + core</td><td>read-only конфиг</td></tr>
+<tr><td>web</td><td>UI Dot и кокпит на 4 чата, 2FA, WS-мост чата, вход <code>/acp</code> по токену интеграции</td><td>core</td><td>cap_drop ALL</td></tr>
+<tr><td>egress</td><td>gost, цепочка прокси с переключением, здоровье по каждому API</td><td>core + outside</td><td>read-only, 128 МБ</td></tr>
+<tr><td class="k">harness-&lt;user&gt;</td><td>Codex CLI app-server, codex-acp и мост, скиллы, импортёры, тома с историей и workspace</td><td>только core (internal)</td><td>gVisor runsc, cap_drop ALL, 6 ГБ</td></tr>
+<tr><td>proactive-&lt;user&gt;</td><td>планировщик задач, ACP-клиент, журнал запусков</td><td>core</td><td>128 МБ, 0.25 CPU</td></tr>
+<tr><td>browser-&lt;user&gt;</td><td>Chromium с постоянным профилем (Telegram/Bitrix web), CDP для агента. Профиль compose <code>browser</code></td><td>core, через egress</td><td>отдельный контейнер</td></tr>
+</tbody></table></div>
+<p style="color:var(--mut);margin-top:14px">Минимум на одного пользователя — два контейнера: харнесс и проактивный слой. Общие web, edge и egress делят все пользователи одной ВМ. Для изоляции выбирайте отдельную ВМ на человека или gVisor на общей. Прототип: 2 vCPU, 4 ГБ, 40 ГБ.</p>
+</section>
+
+<section>
+<h2>Что нужно для запуска</h2>
+<div class="g">
+  <div class="p"><b>Домен</b><span>Например <code>dot.example.com</code>, A-запись на IP ВМ. TLS выпускает Caddy или Traefik на хосте. Тот же домен задаётся в <code>PUBLIC_URL</code> — без него браузерный WebSocket отклоняется.</span></div>
+  <div class="p"><b>ВМ</b><span>Ubuntu 24.04, Docker с compose plugin, gVisor с runtime <code>runsc</code> и <code>HARNESS_RUNTIME=runsc</code> в <code>.env</code>.</span></div>
+  <div class="p"><b>Модель</b><span>Вход в ChatGPT по device-code из UI или ключ любого OpenAI-совместимого провайдера с Responses API.</span></div>
+</div>
+</section>
+<p style="color:var(--mut);font-size:13px;padding-bottom:32px">Схема прототипа. Расписания и лимиты — значения по умолчанию, меняются в <code>proactive/builtin-jobs.json</code> и <code>users/_template.yml</code>.</p>
+</div>
+</body>
+</html>

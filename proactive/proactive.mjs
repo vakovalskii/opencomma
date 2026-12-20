@@ -1,0 +1,144 @@
+#!/usr/bin/env node
+// OpenComma proactive: регулярные задачи пользователя (как Dots у OpenAI), которые сами ходят в его харнесс
+// по ACP и ведут онтологию «всё про юзера» в /workspace/me (markdown + git, формат ontoship/gitmark).
+//
+//   node proactive.mjs daemon             планировщик: раз в минуту проверяет cron всех задач
+//   node proactive.mjs list               задачи и последние запуски
+//   node proactive.mjs add <id> "<cron>" "<prompt>"
+//   node proactive.mjs run <id>           запустить сейчас
+//   node proactive.mjs enable|disable <id>
+//
+// Состояние: $PROACTIVE_DATA/jobs.json (задачи) и runs/<id>/<ts>.md (ответы). Встроенные задачи —
+// builtin-jobs.json, кладутся при первом запуске.
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import WebSocket from "ws";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const DATA = process.env.PROACTIVE_DATA ?? "/data/proactive";
+const USER = process.env.OPENCOMMA_USER ?? "me";
+const ACP_URL = (process.env.ACP_URL_TEMPLATE ?? "ws://harness-{user}:4600").replace("{user}", USER);
+const TOKEN_FILE = process.env.ACP_TOKEN_FILE ?? `/run/secrets/tokens/${USER}.token`;
+const TURN_TIMEOUT_MS = Number(process.env.TURN_TIMEOUT_MS ?? 20 * 60_000);
+const jobsFile = join(DATA, "jobs.json");
+
+mkdirSync(join(DATA, "runs"), { recursive: true });
+if (!existsSync(jobsFile)) writeFileSync(jobsFile, readFileSync(join(here, "builtin-jobs.json")));
+const load = () => JSON.parse(readFileSync(jobsFile, "utf8"));
+const save = (j) => writeFileSync(jobsFile, JSON.stringify(j, null, 2));
+
+// --- cron: "m h dom mon dow", поддержка *, */n, a-b, a,b ---
+function field(spec, v, min) {
+  return spec.split(",").some((part) => {
+    const [range, stepS] = part.split("/");
+    const step = Number(stepS ?? 1);
+    let [a, b] = range === "*" ? [min, 99] : range.split("-").map(Number);
+    if (b === undefined) b = stepS ? 99 : a;
+    return v >= a && v <= b && (v - a) % step === 0;
+  });
+}
+export function cronMatch(expr, d) {
+  const [m, h, dom, mon, dow] = expr.trim().split(/\s+/);
+  return field(m, d.getMinutes(), 0) && field(h, d.getHours(), 0) && field(dom, d.getDate(), 1)
+    && field(mon, d.getMonth() + 1, 1) && field(dow, d.getDay(), 0);
+}
+
+// --- ACP-клиент: initialize → session/new → session/prompt, собираем текст агента ---
+export function acpTurn(prompt, { cwd = "/workspace" } = {}) {
+  return new Promise((resolve, reject) => {
+    const token = readFileSync(TOKEN_FILE, "utf8").trim();
+    const ws = new WebSocket(ACP_URL, { headers: { Authorization: `Bearer ${token}` } });
+    let id = 0, text = "", sessionId;
+    const pending = new Map();
+    const call = (method, params) => new Promise((res, rej) => {
+      const n = ++id;
+      pending.set(n, { res, rej });
+      ws.send(JSON.stringify({ jsonrpc: "2.0", id: n, method, params }));
+    });
+    const timer = setTimeout(() => { ws.close(); reject(new Error("turn timeout")); }, TURN_TIMEOUT_MS);
+    ws.on("message", (raw) => {
+      const msg = JSON.parse(raw.toString());
+      if (msg.id !== undefined && pending.has(msg.id)) {
+        const p = pending.get(msg.id); pending.delete(msg.id);
+        msg.error ? p.rej(new Error(msg.error.message)) : p.res(msg.result);
+      } else if (msg.method === "session/update") {
+        const u = msg.params?.update;
+        if (u?.sessionUpdate === "agent_message_chunk" && u.content?.type === "text") text += u.content.text;
+      } else if (msg.method === "session/request_permission" && msg.id !== undefined) {
+        // Без человека: только то, что разрешено один раз и не «навсегда»; иначе отказ — агент спросит в инбоксе.
+        const opts = msg.params?.options ?? [];
+        const ok = opts.find((o) => o.kind === "allow_once");
+        ws.send(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { outcome: ok
+          ? { outcome: "selected", optionId: ok.optionId } : { outcome: "cancelled" } } }));
+      }
+    });
+    ws.on("error", (e) => { clearTimeout(timer); reject(e); });
+    ws.on("close", () => { clearTimeout(timer); reject(new Error("connection closed")); });
+    ws.on("open", async () => {
+      try {
+        await call("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false } } });
+        ({ sessionId } = await call("session/new", { cwd, mcpServers: [] }));
+        const r = await call("session/prompt", { sessionId, prompt: [{ type: "text", text: prompt }] });
+        clearTimeout(timer); ws.close();
+        resolve({ text, stopReason: r?.stopReason });
+      } catch (e) { clearTimeout(timer); ws.close(); reject(e); }
+    });
+  });
+}
+
+const PREAMBLE = readFileSync(join(here, "preamble.md"), "utf8");
+
+async function runJob(job) {
+  const started = new Date();
+  console.log(`[proactive] run ${job.id}`);
+  let out;
+  try {
+    const r = await acpTurn(`${PREAMBLE}\n\n# Задача «${job.id}»\n\n${job.prompt}`);
+    out = { ok: true, ...r };
+  } catch (e) { out = { ok: false, text: String(e.message ?? e) }; }
+  const dir = join(DATA, "runs", job.id);
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, `${started.toISOString().replace(/[:.]/g, "-")}.md`);
+  writeFileSync(file, `# ${job.id} — ${started.toISOString()} — ${out.ok ? "ok" : "error"}\n\n${out.text}\n`);
+  const jobs = load();
+  const j = jobs.find((x) => x.id === job.id);
+  if (j) { j.last = { at: started.toISOString(), ok: out.ok, file }; save(jobs); }
+  return out;
+}
+
+const [cmd, ...args] = process.argv.slice(2);
+if (cmd === "daemon") {
+  const running = new Set();
+  let lastMinute = -1;
+  setInterval(() => {
+    const now = new Date();
+    const minute = Math.floor(now.getTime() / 60_000);
+    if (minute === lastMinute) return;
+    lastMinute = minute;
+    for (const job of load()) {
+      if (!job.enabled || running.has(job.id) || !cronMatch(job.cron, now)) continue;
+      running.add(job.id);
+      runJob(job).finally(() => running.delete(job.id));
+    }
+  }, 10_000);
+  console.log(`[proactive] daemon for ${USER} -> ${ACP_URL}`);
+} else if (cmd === "list") {
+  for (const j of load()) console.log(`${j.enabled ? "on " : "off"} ${j.id.padEnd(16)} ${j.cron.padEnd(14)} ${j.last ? `${j.last.at} ${j.last.ok ? "ok" : "ERR"}` : "-"}`);
+} else if (cmd === "add") {
+  const [id, cron, prompt] = args;
+  const jobs = load().filter((j) => j.id !== id);
+  jobs.push({ id, cron, prompt, enabled: true });
+  save(jobs);
+} else if (cmd === "run") {
+  const job = load().find((j) => j.id === args[0]);
+  if (!job) { console.error("no such job"); process.exit(1); }
+  const r = await runJob(job);
+  console.log(r.text);
+} else if (cmd === "enable" || cmd === "disable") {
+  const jobs = load();
+  const j = jobs.find((x) => x.id === args[0]);
+  if (j) { j.enabled = cmd === "enable"; save(jobs); }
+} else if (cmd) {
+  console.error(`unknown command ${cmd}`); process.exit(1);
+}

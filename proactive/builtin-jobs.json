@@ -1,0 +1,32 @@
+[
+  {
+    "id": "bootstrap",
+    "cron": "0 * * * *",
+    "enabled": true,
+    "prompt": "Если /workspace/me ещё нет — создай: git init, AGENTS.md, CLAUDE.md с @AGENTS.md, папки онтологии с README-индексами. Если есть — проверь lint и почини. Ничего не выдумывай про пользователя."
+  },
+  {
+    "id": "sources",
+    "cron": "*/15 * * * *",
+    "enabled": true,
+    "prompt": "Подтяни источники: если задан BITRIX24_WEBHOOK — node /opt/opencomma/importers/bitrix24.mjs. Новые файлы в /workspace/inbox/chatgpt/*.json и /workspace/inbox/telegram/*.json прогони через chatgpt-export.mjs и telegram-export.mjs, обработанные перенеси в /workspace/inbox/done/. Если поднят браузер (CDP на http://browser-$USER:9222) и в нём открыт web.telegram.org — прочитай непрочитанные диалоги и сохрани в /workspace/sources/telegram-live/. Ничего не отправляй от имени пользователя."
+  },
+  {
+    "id": "observe",
+    "cron": "*/30 * * * *",
+    "enabled": true,
+    "prompt": "Пройди по тому, что изменилось за последние 30 минут: история чатов в ~/.codex/sessions, git log и изменённые файлы в /workspace (кроме /workspace/me). Вынеси в онтологию только устойчивые факты о пользователе: люди, проекты, предпочтения, привычки, цели, решения. Запиши короткую сводку в days/<сегодня>.md."
+  },
+  {
+    "id": "morning",
+    "cron": "0 9 * * 1-5",
+    "enabled": true,
+    "prompt": "Утренний бриф: по онтологии (goals, projects, days за неделю, открытые proposals) выбери 1–3 вещи, которые сегодня стоит сделать или напомнить. Каждую — отдельным proposal в inbox. Старые закрытые proposals помечай status: done."
+  },
+  {
+    "id": "curate",
+    "cron": "30 3 * * *",
+    "enabled": true,
+    "prompt": "Ночная уборка онтологии: слей дубли, обнови description, проверь stale_after, пересобери индексы (gitmark.py toc --write) и граф (gitmark.py map). Сводку — в days/<сегодня>.md."
+  }
+]
