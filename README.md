@@ -1,107 +1,109 @@
 # OpenComma
 
-**Открытый self-hosted личный агент, который работает в фоне.** Идея как у Dots от OpenAI: один постоянный агент на человека, своя машина, регулярные задачи и память. Только всё ваше: сервер, данные и модель.
+**English** · [Русский](README.ru.md) · [中文](README.zh.md)
 
-- **Под капотом Codex CLI без изменений.** Чат идёт через `codex app-server`, фоновые задачи и IDE — через ACP (`codex-acp`).
-- **Проактивный.** Регулярные задачи сами подтягивают переписки, ведут онтологию «всё про пользователя» и приносят предложения в ленту.
-- **Онтология — это markdown + git** в формате [ontoship](https://github.com/vakovalskii/ontoship): люди, проекты, предпочтения, привычки, цели, дни, инбокс. Её можно читать и править руками.
-- **Универсальный слой интеграции — ACP.** Тот же агент с той же памятью подключается к bb, Zed, JetBrains и Orca через `opencomma-acp`.
-- **Изоляция.** Отдельный контейнер на пользователя под gVisor, без прямого интернета (выход только через egress-прокси), вход по паролю и 2FA.
+**An open, self-hosted personal agent that keeps working in the background.** Same idea as OpenAI's Dots: one persistent agent per person, with its own machine, recurring jobs and memory. Except everything is yours: the server, the data and the model.
 
-Архитектура одной страницей: [docs/architecture.html](docs/architecture.html).
+- **Unmodified Codex CLI under the hood.** Chat goes through `codex app-server`; background jobs and IDEs go through ACP (`codex-acp`).
+- **Proactive.** Recurring jobs pull in your conversations, maintain an "everything about the user" ontology and bring suggestions to your feed.
+- **The ontology is markdown + git** in the [ontoship](https://github.com/vakovalskii/ontoship) format: people, projects, preferences, habits, goals, days, inbox. You can read and edit it by hand.
+- **ACP is the universal integration layer.** The same agent, with the same memory, plugs into bb, Zed, JetBrains and Orca through `opencomma-acp`.
+- **Isolation.** A container per user under gVisor, no direct internet (the only way out is the egress proxy), login with password and 2FA.
 
-Чем OpenComma отличается от CopilotKit OpenDots: [docs/reference/opendots-comparison.md](docs/reference/opendots-comparison.md).
+Architecture on one page: [docs/architecture.html](docs/architecture.html).
 
-Основа — веб-кокпит Paddock (MIT): кокпит на 4 чата лежит на `/`, Dot — на `/dot`.
+How OpenComma differs from CopilotKit OpenDots: [docs/reference/opendots-comparison.md](docs/reference/opendots-comparison.md).
 
-## Что внутри
+Built on the Paddock web cockpit (MIT): the four-chat cockpit is at `/`, Dot is at `/dot`.
 
-| папка | что |
+## What's inside
+
+| folder | what |
 |---|---|
-| `web/` | Next.js: Dot (`/dot`), кокпит, вход с 2FA, WS-мост чата, вход `/acp` для интеграций, `/api/proactive` |
-| `harness/` | образ харнесса: Codex CLI, codex-acp, ACP-мост (`acp-bridge.mjs`), скиллы ontoship, импортёры |
-| `harness/importers/` | Bitrix24 (вебхук `im`), экспорт Telegram (JSON), экспорт ChatGPT (`conversations.json`) |
-| `proactive/` | планировщик: cron, ACP-клиент, встроенные задачи (`builtin-jobs.json`), общая инструкция (`preamble.md`) |
-| `clients/` | `opencomma-acp` — stdio ACP-агент для IDE и оболочек |
-| `users/_template.yml` | сервисы пользователя: `harness-*`, `proactive-*`, по желанию `browser-*` |
-| `edge/`, `docker-compose.yml` | nginx-вход, web, egress (gost) |
-| `docs/` | база знаний в формате ontoship |
+| `web/` | Next.js: Dot (`/dot`), the cockpit, 2FA login, the chat WS bridge, the `/acp` endpoint for integrations, `/api/proactive` |
+| `harness/` | harness image: Codex CLI, codex-acp, the ACP bridge (`acp-bridge.mjs`), ontoship skills, importers |
+| `harness/importers/` | Bitrix24 (`im` webhook), Telegram export (JSON), ChatGPT export (`conversations.json`) |
+| `proactive/` | scheduler: cron, ACP client, built-in jobs (`builtin-jobs.json`), shared instructions (`preamble.md`) |
+| `clients/` | `opencomma-acp`, a stdio ACP agent for IDEs and shells |
+| `users/_template.yml` | per-user services: `harness-*`, `proactive-*`, optionally `browser-*` |
+| `edge/`, `docker-compose.yml` | nginx entry point, web, egress (gost) |
+| `docs/` | knowledge base in the ontoship format |
 
-## Встроенные фоновые задачи
+## Built-in background jobs
 
-| id | когда | что делает |
+| id | when | what it does |
 |---|---|---|
-| `bootstrap` | каждый час | создаёт или чинит `/workspace/me` |
-| `sources` | каждые 15 мин | Bitrix24, новые экспорты Telegram и ChatGPT, живой Telegram из браузера → `/workspace/sources` |
-| `observe` | каждые 30 мин | устойчивые факты из чатов, кода и источников → онтология, сводка дня |
-| `morning` | будни 9:00 | 1–3 предложения на сегодня в `inbox/` |
-| `curate` | 3:30 | дубли, устаревшие факты, индексы и граф |
+| `bootstrap` | hourly | creates or repairs `/workspace/me` |
+| `sources` | every 15 min | Bitrix24, new Telegram and ChatGPT exports, live Telegram from the browser → `/workspace/sources` |
+| `observe` | every 30 min | lasting facts from chats, code and sources → ontology, plus a daily summary |
+| `morning` | weekdays 9:00 | 1–3 suggestions for today in `inbox/` |
+| `curate` | 3:30 | duplicates, stale facts, indexes and the graph |
 
-Свою задачу можно добавить из контейнера: `docker compose exec proactive-<user> node proactive.mjs add <id> "<cron>" "<задача>"`. Есть также команды `list`, `run <id>`, `enable` и `disable`.
+Add your own job from the container: `docker compose exec proactive-<user> node proactive.mjs add <id> "<cron>" "<task>"`. There are also `list`, `run <id>`, `enable` and `disable`.
 
-Без человека агент ничего не отправляет, не удаляет, не тратит деньги и не пушит. Разрешения «один раз» он принимает сам, всё остальное отклоняется, и агент кладёт предложение в инбокс.
+With no human present, the agent sends nothing, deletes nothing, spends no money and pushes nothing. It accepts "allow once" permissions by itself; everything else is declined and the agent files a suggestion in the inbox.
 
-## Запуск
+## Running it
 
-Нужно:
-- **ВМ**: Ubuntu 24.04, 2 vCPU / 4 ГБ / 40 ГБ на одного-двух человек, Docker с compose plugin.
-- **gVisor**: поставить `runsc`, выполнить `runsc install`, перезапустить Docker и прописать `HARNESS_RUNTIME=runsc` в `.env`.
-- **Домен**: например `dot.example.com`, A-запись на IP ВМ. TLS выпускает Caddy или Traefik на хосте и проксирует на `127.0.0.1:8088`. Тот же адрес задаётся в `PUBLIC_URL` в `secrets/web.env`: без него браузерный WebSocket отклоняется (защита от CSWSH).
-- **Модель**: вход в ChatGPT по device-code из UI или любой OpenAI-совместимый провайдер с Responses API.
+You need:
+- **A VM**: Ubuntu 24.04, 2 vCPU / 4 GB / 40 GB for one or two people, Docker with the compose plugin.
+- **gVisor**: install `runsc`, run `runsc install`, restart Docker and set `HARNESS_RUNTIME=runsc` in `.env`.
+- **A domain**: e.g. `dot.example.com`, an A record pointing at the VM. Caddy or Traefik on the host issues TLS and proxies to `127.0.0.1:8088`. Set the same address as `PUBLIC_URL` in `secrets/web.env`, or the browser WebSocket is refused (CSWSH protection).
+- **A model**: ChatGPT sign-in via device code from the UI, or any OpenAI-compatible provider with the Responses API.
 
 ```bash
 git clone https://github.com/<you>/opencomma && cd opencomma
 mkdir -p secrets/egress && cp docs/ops/web.env.example secrets/web.env   # PUBLIC_URL, BETTER_AUTH_SECRET
-cp docs/ops/gost.yaml.example secrets/egress/gost.yaml                     # прокси: см. «Прокси»
-./add-user.sh me --admin            # токены харнесса и интеграции, users/me.yml
+cp docs/ops/gost.yaml.example secrets/egress/gost.yaml                     # proxy: see "Proxy"
+./add-user.sh me --admin            # harness and integration tokens, users/me.yml
 EDGE_BIND=127.0.0.1 docker compose up -d --build
-docker compose exec web npm run create-user -- me@hub.local '<пароль>'
+docker compose exec web npm run create-user -- me@hub.local '<password>'
 ```
 
-Затем откройте `https://dot.example.com/dot`.
+Then open `https://dot.example.com/dot`.
 
-Подробнее: [docs/ops/deploy.md](docs/ops/deploy.md) (деплой унаследован от Paddock).
+More: [docs/ops/deploy.md](docs/ops/deploy.md) (deployment inherited from Paddock).
 
-## Прокси (egress)
+## Proxy (egress)
 
-Харнессы, веб и браузер выходят в интернет только через контейнер `egress` (gost). У самих харнессов внешней сети нет: они живут в `internal`-сети.
-- **Конфиг**: `mkdir -p secrets/egress && cp docs/ops/gost.yaml.example secrets/egress/gost.yaml`.
-- **Режимы**:
-  - напрямую, если ВМ стоит там, где API моделей доступны: уберите `chain`;
-  - через цепочку внешних HTTP/SOCKS5-прокси с переключением, если API закрыты.
-- **Всегда закрыты**: LAN, хост и метаданные облака (`169.254.169.254`).
-- **Управление**: прокси правятся на лету в UI (Настройки → Прокси) через API gost `:18080`. Пароль от API задаётся в двух местах: в `gost.yaml` и в `secrets/web.env` (`GOST_API_PASS`).
-- **Проверено с gost 3.3.2**: внешний сайт отвечает 200, LAN и метаданные — 503.
+Harnesses, the web app and the browser reach the internet only through the `egress` container (gost). The harnesses have no outside network of their own: they live on an `internal` network.
+- **Config**: `mkdir -p secrets/egress && cp docs/ops/gost.yaml.example secrets/egress/gost.yaml`.
+- **Modes**:
+  - direct, when the VM is somewhere model APIs are reachable: remove `chain`;
+  - through a chain of external HTTP/SOCKS5 proxies with failover, when they are blocked.
+- **Always blocked**: LAN, the host and cloud metadata (`169.254.169.254`).
+- **Management**: edit proxies live in the UI (Settings → Proxy) through the gost API on `:18080`. The API password goes in two places: `gost.yaml` and `secrets/web.env` (`GOST_API_PASS`).
+- **Tested with gost 3.3.2**: an outside site returns 200, LAN and metadata return 503.
 
-## Подключить агента к IDE (ACP)
+## Connect the agent to your IDE (ACP)
 
 ```bash
-npm i -g ./clients            # или npx opencomma-acp
+npm i -g ./clients            # or npx opencomma-acp
 export OPENCOMMA_URL=wss://dot.example.com/acp
 export OPENCOMMA_TOKEN=$(cat secrets/integrations/me.token)
 ```
 
-- **bb, Zed, JetBrains**: добавьте ACP-агента с командой `opencomma-acp` и этими переменными окружения.
-- **Orca и любой терминал**: та же команда как CLI-агент.
+- **bb, Zed, JetBrains**: add an ACP agent with the command `opencomma-acp` and these environment variables.
+- **Orca and any terminal**: the same command as a CLI agent.
 
-Агент, память и онтология живут на сервере, поэтому везде отвечает один и тот же Dot.
+The agent, its memory and the ontology live on the server, so the same Dot answers everywhere.
 
-## Источники
+## Sources
 
-- **Bitrix24**: входящий вебхук со scope `im`. Задайте `BITRIX24_WEBHOOK` в окружении харнесса.
-- **Telegram, архив**: Telegram Desktop → Export, формат JSON. Положите `result.json` в `/workspace/inbox/telegram/`.
-- **Telegram, живая сессия**: `docker compose --profile browser up -d browser-<user>`, один раз войти по QR через KasmVNC (по SSH-туннелю). Агент читает вкладки через CDP.
-- **ChatGPT**: Settings → Data controls → Export. Положите `conversations.json` в `/workspace/inbox/chatgpt/`.
+- **Bitrix24**: an incoming webhook with the `im` scope. Set `BITRIX24_WEBHOOK` in the harness environment.
+- **Telegram, archive**: Telegram Desktop → Export, JSON format. Put `result.json` into `/workspace/inbox/telegram/`.
+- **Telegram, live session**: `docker compose --profile browser up -d browser-<user>`, sign in once by QR through KasmVNC (over an SSH tunnel). The agent reads the tabs over CDP.
+- **ChatGPT**: Settings → Data controls → Export. Put `conversations.json` into `/workspace/inbox/chatgpt/`.
 
-## Статус
+## Status
 
-Прототип. Что уже работает и проверено: сборка образов, ACP-мост, планировщик (ход через тестового ACP-агента), stdio-клиент, cron, типы веба. Что ещё впереди:
-- проверка на живой ВМ;
-- вход в браузер без SSH-туннеля;
-- редактирование задач из UI;
-- просмотр онтологии в UI (граф ontoship);
-- уведомления в Telegram.
+Prototype. Working and tested: image builds, the ACP bridge, the scheduler (a turn through a test ACP agent), the stdio client, cron, web type checks. Still ahead:
+- a run on a live VM;
+- browser sign-in without an SSH tunnel;
+- editing jobs from the UI;
+- browsing the ontology in the UI (ontoship graph);
+- Telegram notifications.
 
-## Лицензия
+## License
 
-MIT. Включает код Paddock (MIT) и скиллы ontoship (MIT, `harness/skills/ONTOSHIP-LICENSE`).
+MIT. Includes Paddock code (MIT) and ontoship skills (MIT, `harness/skills/ONTOSHIP-LICENSE`).
