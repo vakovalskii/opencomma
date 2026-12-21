@@ -23,8 +23,8 @@ services:
     restart: unless-stopped
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 6g
-    cpus: 4
+    mem_limit: ${HARNESS_MEM:-3g}
+    cpus: ${HARNESS_CPUS:-2}
     pids_limit: 1024
 
   proactive-__USER__:
