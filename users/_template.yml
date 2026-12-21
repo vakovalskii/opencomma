@@ -9,6 +9,7 @@ services:
     depends_on: [egress]
     # gVisor: на хосте с runsc ставь HARNESS_RUNTIME=runsc в .env (см. README, «Изоляция»).
     runtime: ${HARNESS_RUNTIME:-runc}
+    init: true   # tini: собирает зомби от git и shell агента
     environment:
       HTTPS_PROXY: http://egress:8080
       HTTP_PROXY: http://egress:8080

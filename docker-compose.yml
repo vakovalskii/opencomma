@@ -54,7 +54,7 @@ services:
     image: nginx:1.27-alpine
     depends_on: [web]
     ports:
-      - "${EDGE_BIND:-0.0.0.0}:8088:8088"
+      - "${EDGE_BIND:-0.0.0.0}:${EDGE_PORT:-8088}:8088"
     volumes:
       - ./edge/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     networks: [core, outside]
