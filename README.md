@@ -63,7 +63,7 @@ With no human present, the agent sends nothing, deletes nothing, spends no money
 
 You need:
 - **A VM**: Ubuntu 24.04, 2 vCPU / 4 GB / 40 GB for one or two people, Docker with the compose plugin.
-- **gVisor**: install `runsc`, run `runsc install`, restart Docker and set `HARNESS_RUNTIME=runsc` in `.env`.
+- **gVisor**: install `runsc`, register it in `/etc/docker/daemon.json` with `"runtimeArgs": ["--network=host"]` (the container's own network namespace: without it Docker's internal DNS does not resolve under gVisor and the harness cannot reach `egress`), restart Docker and set `HARNESS_RUNTIME=runsc` in `.env`. On a small VM also set `HARNESS_CPUS` and `HARNESS_MEM`.
 - **A domain**: e.g. `dot.example.com`, an A record pointing at the VM. Caddy or Traefik on the host issues TLS and proxies to `127.0.0.1:8088`. Set the same address as `PUBLIC_URL` in `secrets/web.env`, or the browser WebSocket is refused (CSWSH protection).
 - **A model**: ChatGPT sign-in via device code from the UI, or any OpenAI-compatible provider with the Responses API.
 

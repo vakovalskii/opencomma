@@ -63,7 +63,7 @@
 
 Нужно:
 - **ВМ**: Ubuntu 24.04, 2 vCPU / 4 ГБ / 40 ГБ на одного-двух человек, Docker с compose plugin.
-- **gVisor**: поставить `runsc`, выполнить `runsc install`, перезапустить Docker и прописать `HARNESS_RUNTIME=runsc` в `.env`.
+- **gVisor**: поставить `runsc` и прописать его в `/etc/docker/daemon.json` с `"runtimeArgs": ["--network=host"]`. Это сетевое пространство самого контейнера, а не хоста: без этого флага под gVisor не работает внутренний DNS Docker, и харнесс не видит `egress`. Затем перезапустить Docker и задать `HARNESS_RUNTIME=runsc` в `.env`. На маленькой ВМ ещё задать `HARNESS_CPUS` и `HARNESS_MEM`.
 - **Домен**: например `dot.example.com`, A-запись на IP ВМ. TLS выпускает Caddy или Traefik на хосте и проксирует на `127.0.0.1:8088`. Тот же адрес задаётся в `PUBLIC_URL` в `secrets/web.env`: без него браузерный WebSocket отклоняется (защита от CSWSH).
 - **Модель**: вход в ChatGPT по device-code из UI или любой OpenAI-совместимый провайдер с Responses API.
 

@@ -63,7 +63,7 @@
 
 需要：
 - **虚拟机**：Ubuntu 24.04，1–2 人用 2 vCPU / 4 GB / 40 GB，Docker 及 compose 插件。
-- **gVisor**：安装 `runsc`，执行 `runsc install`，重启 Docker，并在 `.env` 中设置 `HARNESS_RUNTIME=runsc`。
+- **gVisor**：安装 `runsc`，在 `/etc/docker/daemon.json` 中注册并加上 `"runtimeArgs": ["--network=host"]`（使用容器自身的网络命名空间；否则 gVisor 下 Docker 内部 DNS 无法解析，harness 连不上 `egress`），重启 Docker，并在 `.env` 中设置 `HARNESS_RUNTIME=runsc`。小规格虚拟机还需设置 `HARNESS_CPUS` 和 `HARNESS_MEM`。
 - **域名**：例如 `dot.example.com`，A 记录指向虚拟机 IP。主机上的 Caddy 或 Traefik 签发 TLS 并代理到 `127.0.0.1:8088`。在 `secrets/web.env` 中把同一地址设为 `PUBLIC_URL`，否则浏览器 WebSocket 会被拒绝（防 CSWSH）。
 - **模型**：在界面中用 device code 登录 ChatGPT，或任何支持 Responses API 的 OpenAI 兼容服务。
 
