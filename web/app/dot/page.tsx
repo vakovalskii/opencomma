@@ -27,6 +27,7 @@ export default function DotPage() {
   const [sel, setSel] = useState<{ model: string; effort: string | null } | null>(null);
   const client = useRef<CodexClient | null>(null);
   const thread = useRef<string | null>(null);
+  const turn = useRef<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -41,7 +42,7 @@ export default function DotPage() {
             next[i] = { ...next[i], text: next[i].text + p.delta };
             return next;
           });
-        if (method === "turn/completed") setBusy(false);
+        if (method === "turn/completed") { turn.current = null; setBusy(false); }
       },
       // Approvals в Dot: деструктивное всегда спрашивает (execpolicy харнесса), здесь — отказ с просьбой написать текстом.
       (req) => c.respond(req.id, { decision: "decline" }),
@@ -84,21 +85,24 @@ export default function DotPage() {
   const send = async () => {
     const text = input.trim();
     const c = client.current;
-    if (!text || !c || busy) return;
+    if (!text || !c) return;
     setInput("");
-    setBusy(true);
     setMsgs((ms) => [...ms, { id: `u-${Date.now()}`, role: "user", text, at: Date.now() }]);
+    const items = [{ type: "text", text, text_elements: [] }];
+    if (busy && thread.current && turn.current) {
+      // steering: дописываем в идущий ход, не дожидаясь конца
+      const ok = await c.request("turn/steer", { threadId: thread.current, expectedTurnId: turn.current, input: items })
+        .then(() => true, () => false);
+      if (ok) return;
+    }
+    setBusy(true);
     if (!thread.current) {
       const r = await c.request("thread/start", { cwd: "/workspace", model: sel?.model });
       thread.current = r.thread.id;
       localStorage.setItem(THREAD_KEY, r.thread.id);
     }
-    await c.request("turn/start", {
-      threadId: thread.current,
-      input: [{ type: "text", text, text_elements: [] }],
-      model: sel?.model,
-      effort: sel?.effort,
-    }).catch(() => setBusy(false));
+    await c.request("turn/start", { threadId: thread.current, input: items, model: sel?.model, effort: sel?.effort })
+      .then((r: any) => { turn.current = r?.turn?.id ?? null; }, () => setBusy(false));
   };
 
   const feed = [...msgs.map((m, i) => ({ ...m, at: m.at || i })), ...bg].sort((a, b) => a.at - b.at);
@@ -137,7 +141,7 @@ export default function DotPage() {
               <div className="flex items-center gap-2 rounded-full bg-[#1f1f1f] px-5 py-3">
                 <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()}
                   placeholder="Отправить сообщение" className="flex-1 bg-transparent outline-none" />
-                <button onClick={send} disabled={busy} className="h-9 w-9 rounded-full bg-[#1d8cf8] disabled:opacity-40">↑</button>
+                <button onClick={send} title={busy ? "Дописать в текущий ход" : "Отправить"} className="h-9 w-9 rounded-full bg-[#1d8cf8] disabled:opacity-40">↑</button>
               </div>
             </div>
           </>
