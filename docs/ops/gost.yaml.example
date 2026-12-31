@@ -15,6 +15,18 @@ services:
     listener:
       type: tcp
 
+  # Второй выход — только для браузера (browser-<user>, --proxy-server=http://egress:8081): резидентский или
+  # домашний прокси, чтобы маркетплейсы и доски объявлений не банили датацентровый IP. Трафик моделей идёт через :8080.
+  # Нет резидентского прокси — удалите этот сервис и верните браузеру egress:8080.
+  - name: browser
+    addr: ":8081"
+    handler:
+      type: http
+      chain: residential
+      bypass: private
+    listener:
+      type: tcp
+
 bypasses:
   - name: private
     matchers:
@@ -44,6 +56,17 @@ chains:
             addr: proxy2.example.com:1080
             connector:
               type: socks5
+              auth: { username: user, password: change-me }
+            dialer: { type: tcp }
+
+  - name: residential
+    hops:
+      - name: hop-0
+        nodes:
+          - name: home-or-residential
+            addr: residential.example.com:8000     # провайдер резидентских прокси или ваш дом (microsocks/3proxy за VPN)
+            connector:
+              type: http
               auth: { username: user, password: change-me }
             dialer: { type: tcp }
 

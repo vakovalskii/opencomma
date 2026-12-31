@@ -60,7 +60,7 @@ services:
     environment:
       PUID: "1000"
       PGID: "1000"
-      CHROME_CLI: --remote-debugging-address=0.0.0.0 --remote-debugging-port=9222 --proxy-server=http://egress:8080
+      CHROME_CLI: --remote-debugging-address=0.0.0.0 --remote-debugging-port=9222 --proxy-server=http://${BROWSER_PROXY:-egress:8080}
     volumes:
       - browser-__USER__:/config
     networks: [core]

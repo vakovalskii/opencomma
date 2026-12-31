@@ -57,9 +57,47 @@ Full comparison and what we borrow from it: [docs/reference/opendots-comparison.
 
 Add your own job from the container: `docker compose exec proactive-<user> node proactive.mjs add <id> "<cron>" "<task>"`. There are also `list`, `run <id>`, `enable` and `disable`.
 
-With no human present, the agent sends nothing, deletes nothing, spends no money and pushes nothing. It accepts "allow once" permissions by itself; everything else is declined and the agent files a suggestion in the inbox.
+The agent works without step-by-step approvals: one turn may run up to 2 hours, then it is interrupted. Hard limits stay: it sends nothing on your behalf, deletes nothing of yours, spends no money and pushes nothing without an explicit "yes"; destructive commands are cut by the harness rules (`harness/opencomma.rules`). Anything that needs you becomes a suggestion in `inbox/`.
 
-## Running it
+**Notifications** go to any messenger: a Telegram bot, any incoming webhook (Slack, Mattermost, Discord, Rocket.Chat, Bitrix24) or ntfy push. Copy `docs/ops/notify.env.example` to `secrets/notify/<user>.env`; check with `docker compose exec proactive-<user> node proactive.mjs notify-test`. Jobs with `"notify": true` (morning brief, observations) and every failed run are sent.
+
+## Install it with an agent
+
+Give this to Claude Code, Codex or any coding agent that has SSH access to a fresh VM:
+
+```text
+Install OpenComma from https://github.com/vakovalskii/opencomma on the VM <ip> (Ubuntu 24.04, root over SSH).
+1. Install Docker with the compose plugin and gVisor (runsc). Register runsc in /etc/docker/daemon.json with
+   "runtimeArgs": ["--network=host"], restart Docker, set HARNESS_RUNTIME=runsc in .env.
+2. Clone the repo to /home/opencomma/opencomma under a non-root user.
+3. secrets/web.env from docs/ops/web.env.example: random BETTER_AUTH_SECRET, PUBLIC_URL=https://<domain>.
+4. secrets/egress/gost.yaml from docs/ops/gost.yaml.example. Check from the VM: curl https://api.openai.com/v1/models.
+   403 unsupported_country means the VM needs an upstream proxy in the chain (see "Network layers").
+5. ./add-user.sh me --admin, then EDGE_BIND=127.0.0.1 docker compose up -d --build.
+6. docker compose exec web npm run create-user -- <email> <random password>; keep the password in secrets/<user>.password.
+7. Caddy on the host: caddy reverse-proxy --from <domain> --to 127.0.0.1:8088 (A record must already point at the VM).
+8. Verify: https://<domain>/login returns 200; run tests/live/audit.mjs as described in tests/live/README.md (after the model sign-in).
+Do not print secrets in the chat. Report the URL, where the password is, and what is still missing.
+```
+
+After the first sign-in Dot asks you to turn on 2FA, then to sign in to ChatGPT (device code) or to add another model provider.
+
+## Hosting
+
+Any KVM VM with Ubuntu 22.04/24.04 works: gVisor runs in `systrap` mode and needs no nested virtualisation.
+
+| provider | notes |
+|---|---|
+| **Timeweb Cloud** | tested (ru-2, 2 vCPU / 4 GB, 3 640 ₽/month). Russian IPs: model APIs need the upstream proxy layer |
+| Selectel, VK Cloud, Yandex Cloud | same as Timeweb: fine for data in Russia, upstream proxy required |
+| Hetzner Cloud | cheapest in the EU (CX22/CPX21), model APIs reachable directly |
+| DigitalOcean, Vultr, Linode (Akamai), Scaleway, OVHcloud | direct access to model APIs, hourly billing |
+| AWS EC2 / Lightsail, Google Compute Engine, Azure | works; GCP also offers gVisor natively in GKE Sandbox |
+| your own box (NUC, home server) | works; put it behind Caddy or a tunnel for TLS |
+
+Sizing is in "Scaling" below.
+
+## Running it by hand
 
 You need:
 - **A VM**: Ubuntu 24.04, 2 vCPU / 4 GB / 40 GB for one or two people, Docker with the compose plugin.
@@ -80,6 +118,54 @@ Then open `https://dot.example.com/dot`.
 
 More: [docs/ops/deploy.md](docs/ops/deploy.md) (deployment inherited from Paddock).
 
+## Isolation
+
+The layer we recommend is **VM → Docker → gVisor**, one container per user:
+
+| layer | what it stops |
+|---|---|
+| VM | your other workloads and your laptop are not on the same kernel as the agent |
+| gVisor (`runsc`) | the agent's syscalls hit gVisor's user-space kernel, not the host kernel: a container escape needs a gVisor bug plus a host bug |
+| Docker | no root (uid 1000), `cap_drop: ALL`, `no-new-privileges`, CPU and memory limits, no Docker socket |
+| network | harnesses sit on an `internal` network: no route out at all except the `egress` proxy; LAN, host and cloud metadata are blocked there |
+| secrets | the harness sees only its own capability token; model keys live in its own `auth.json`; web secrets and other users' volumes are not mounted |
+| web | password + TOTP 2FA, WebSocket origin check (`PUBLIC_URL`), per-user integration tokens for ACP |
+
+Inside its container the agent is free: Codex's own sandbox is off (`danger-full-access`) because the container *is* the sandbox, and there are no per-step approvals. The worst case of a confused agent is its own workspace and its own model account.
+
+## Scaling
+
+One agent = `harness-<user>` + `proactive-<user>` (+ optional `browser-<user>`). Measured on the test VM:
+
+| | idle | during a turn |
+|---|---|---|
+| harness (Codex app-server + ACP gateway) | ~250 MB RAM, ~0 CPU | 0.5–1 GB, 1 vCPU while it runs commands |
+| proactive (scheduler) | ~30 MB, capped at 128 MB | same |
+| browser (Chromium, optional) | ~400 MB | up to 2 GB |
+| disk | image 1.4 GB shared by all users; ~200 MB per user + their data | |
+
+Rule of thumb: **4 GB VM — 2–3 agents, 8 GB — 6–8, 16 GB — 12–15** (turns rarely overlap; set `HARNESS_MEM` and `HARNESS_CPUS`). Add a person with `./add-user.sh <name>` and `docker compose up -d`; each gets their own volumes, token and jobs. Past one VM, put users on several VMs behind the same domain (route `/acp` and the WebSocket by user), or move the per-user compose file to Kubernetes with `runtimeClassName: gvisor`.
+
+**How an agent lives.** The harness container runs all the time (`restart: unless-stopped`). Its home volume keeps the model sign-in, threads and skills; `/workspace` keeps the ontology and sources. Recreating or upgrading the image loses nothing. The scheduler wakes it on cron through ACP; the browser and IDEs talk to the same Codex threads.
+
+## Network layers
+
+1. **Upstream proxy (required where model APIs are blocked).** `egress` (gost) is the only way out. With a chain of HTTP/SOCKS proxies, or a VLESS/Xray client next to it, the agent can live on a Russian VM and still reach OpenAI.
+2. **Residential proxy for the browser.** Marketplaces and classifieds (Avito, Ozon, etc.) block datacenter IPs. Give the browser its own chain through a residential or home proxy: the second gost service `:8081` in `docs/ops/gost.yaml.example`; set `BROWSER_PROXY=egress:8081` in `.env`. Model traffic stays on the first chain.
+3. **Swap the model.** Codex talks to any OpenAI-compatible provider with the Responses API, so the ChatGPT subscription can be replaced by vLLM, SGLang or Ollama serving Qwen, DeepSeek or another open model, on your GPU box or a provider:
+
+   ```toml
+   # ~/.codex/config.toml in the harness (Settings → Codex in the UI)
+   model = "qwen3-coder"
+   model_provider = "local"
+   [model_providers.local]
+   name = "local vLLM"
+   base_url = "http://gpu-box:8000/v1"
+   wire_api = "responses"
+   ```
+
+   Add the provider host to the gost bypass or chain so the harness can reach it.
+
 ## Proxy (egress)
 
 Harnesses, the web app and the browser reach the internet only through the `egress` container (gost). The harnesses have no outside network of their own: they live on an `internal` network.
@@ -92,6 +178,8 @@ Harnesses, the web app and the browser reach the internet only through the `egre
 - **Tested with gost 3.3.2**: an outside site returns 200, LAN and metadata return 503.
 
 ## Connect the agent to your IDE (ACP)
+
+ACP is served by our own gateway (`harness/acp-bridge.mjs`): it speaks ACP outside and Codex app-server inside, so an ACP session is a normal Codex thread, with the same memory, skills and ontology as the web chat. Images in prompts, tool calls, plans and cancellation are mapped.
 
 ```bash
 npm i -g ./clients            # or npx opencomma-acp
@@ -111,14 +199,17 @@ The agent, its memory and the ontology live on the server, so the same Dot answe
 - **Telegram, live session**: `docker compose --profile browser up -d browser-<user>`, sign in once by QR through KasmVNC (over an SSH tunnel). The agent reads the tabs over CDP.
 - **ChatGPT**: Settings → Data controls → Export. Put `conversations.json` into `/workspace/inbox/chatgpt/`.
 
+## In the browser
+
+Dot shows what Codex does natively, not only text: generated images, images it looks at, shell commands with output, file edits, web searches, plans and tool calls. You can attach images, audio and files (button, drag-and-drop or paste) and record a voice message; they reach Codex as native image and audio input. A message sent while Dot is working is steered into the running turn.
+
 ## Status
 
-Prototype. Working and tested: image builds, the ACP bridge, the scheduler (a turn through a test ACP agent), the stdio client, cron, web type checks. Still ahead:
-- a run on a live VM;
+Prototype running on a live VM. The live audit (`tests/live/audit.mjs`) passes: model pick, chat, shell tools, memory across reconnects, steering, no approvals, destructive-command guard, egress (model API reachable, metadata and direct exits blocked), ontology writes, self-awareness, image generation, vision, ACP. Still ahead:
 - browser sign-in without an SSH tunnel;
 - editing jobs from the UI;
 - browsing the ontology in the UI (ontoship graph);
-- Telegram notifications.
+- realtime voice (Codex `in_app_voice`) in the browser.
 
 ## License
 
