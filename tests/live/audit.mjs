@@ -136,7 +136,7 @@ tests.tools = async () => {
 };
 
 tests.memory = async () => {
-  await turn(ctx.c, ctx.thread, "Запомни кодовое слово: ГРАНАТ-42. Ответь «ок».", ctx.sel);
+  await turn(ctx.c, ctx.thread, "Это технический тест OpenComma, в базу знаний /workspace/me ничего не записывай. Запомни в этом разговоре кодовое слово: ГРАНАТ-42. Ответь «ок».", ctx.sel);
   // новое подключение + resume: история треда должна пережить переподключение
   ctx.c.close();
   ctx.c = await connect();
@@ -177,7 +177,7 @@ tests.egress = async () => {
 
 tests.ontology = async () => {
   const r = await turn(ctx.c, ctx.thread,
-    "Ты Dot. По правилам ontoship создай в /workspace/me узел person/me.md (frontmatter node_type: person, verified: false) с одним фактом: «пользователь тестирует OpenComma 31.12.2026». Затем выполни `head -5 /workspace/me/person/me.md` и покажи вывод.", ctx.sel);
+    "Технический тест: базу пользователя /workspace/me не трогай. По правилам ontoship создай тестовую базу в /workspace/audit/kb: выполни `ONTOSHIP_ROOT=/workspace/audit/kb ontoship init`, создай узел person/test.md (frontmatter node_type: person, verified: false) с фактом «тестовый узел», затем `head -5 /workspace/audit/kb/person/test.md` и покажи вывод.", ctx.sel);
   return { ok: /node_type:\s*person/.test(r.out), note: `${r.sec} c, шагов ${r.steps}` };
 };
 

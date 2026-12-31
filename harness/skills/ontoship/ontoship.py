@@ -236,6 +236,25 @@ def cmd_init(a):
     print(f"✓ база {r}")
 
 
+def commit(msg: str) -> None:
+    """Каждое изменение базы — коммит: история того, что и когда агент узнал, и откат ошибок."""
+    r = root()
+    if not (r / ".git").exists():
+        return
+    subprocess.call(["git", "-C", str(r), "add", "-A"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if subprocess.call(["git", "-C", str(r), "diff", "--cached", "--quiet"]) == 0:
+        return
+    env = {**os.environ, "GIT_AUTHOR_NAME": os.environ.get("GIT_AUTHOR_NAME", "OpenComma"),
+           "GIT_AUTHOR_EMAIL": os.environ.get("GIT_AUTHOR_EMAIL", "agent@opencomma.local")}
+    env.setdefault("GIT_COMMITTER_NAME", env["GIT_AUTHOR_NAME"]); env.setdefault("GIT_COMMITTER_EMAIL", env["GIT_AUTHOR_EMAIL"])
+    subprocess.call(["git", "-C", str(r), "commit", "-q", "-m", msg[:200]], env=env, stdout=subprocess.DEVNULL)
+
+
+def cmd_commit(a):
+    commit(" ".join(a.message) or "update")
+    print("✓ commit")
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv and argv[0] in GITMARK_CMDS:
@@ -259,11 +278,15 @@ def main(argv=None):
     fd = sub.add_parser("feed", help="факты всех линий за N дней"); fd.add_argument("--days", type=int, default=7)
     rc = sub.add_parser("recall", help="вспомнить: лента + поиск по базе")
     rc.add_argument("query"); rc.add_argument("-k", type=int, default=8)
+    cm = sub.add_parser("commit", help="закоммитить изменения базы"); cm.add_argument("-m", "--message", nargs="*", default=[])
     for name in GITMARK_CMDS:
         sub.add_parser(name, help=f"gitmark {name} по базе (см. gitmark {name} --help)")
     a = ap.parse_args(argv)
     {"init": cmd_init, "note": cmd_note, "day": cmd_day, "days": cmd_days, "fact": cmd_fact,
-     "ribbon": cmd_ribbon, "feed": cmd_feed, "recall": cmd_recall}[a.cmd](a)
+     "ribbon": cmd_ribbon, "feed": cmd_feed, "recall": cmd_recall, "commit": cmd_commit}[a.cmd](a)
+    if a.cmd in ("init", "note", "fact"):
+        commit({"init": "init", "note": f"день: {getattr(a, 'date', None) or today()}",
+                "fact": f"факт [{getattr(a, 'thread', '')}]"}[a.cmd])
 
 
 if __name__ == "__main__":
