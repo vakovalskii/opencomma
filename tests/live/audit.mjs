@@ -236,6 +236,11 @@ for (const name of order) {
   results.push({ name, mark, note: r.note });
   console.log(`${mark.padEnd(4)}  ${name.padEnd(10)} ${String(Math.round((Date.now() - t0) / 1000)).padStart(4)}s  ${r.note}`);
 }
+// Тестовые треды — в архив, чтобы не засорять историю пользователя.
+try {
+  const l = await ctx.c.request("thread/list", { limit: 100 });
+  for (const t of l.data ?? []) if (/^(Ответь ровно|Какая фигура)/.test(t.preview ?? "")) await ctx.c.request("thread/archive", { threadId: t.id }).catch(() => {});
+} catch {}
 ctx.c.close();
 const fail = results.filter((r) => r.mark === "FAIL").length;
 console.log(`\n${results.filter((r) => r.mark === "PASS").length} pass, ${fail} fail, ${results.filter((r) => r.mark === "SKIP").length} skip`);
