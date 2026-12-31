@@ -67,7 +67,7 @@ export function useNotifications(request: Request, connected: boolean) {
   // «Готово»: предложение закрывается в самой базе знаний, агент видит это при следующем запуске.
   const close = useCallback(async (n: Notice) => {
     const r = await request("command/exec", {
-      command: ["sh", "-c", 'sed -i "s/^status: open$/status: done/" "$1" && git add -- "$1" && git commit -qm "Предложение закрыто человеком" -- "$1"', "close", n.path],
+      command: ["sh", "-c", 'sed -i "s/^status: open$/status: done/" "$1" && git add -- "$1" && git -c user.name=OpenComma -c user.email=opencomma@localhost commit -qm "Предложение закрыто человеком" -- "$1"', "close", n.path],
       cwd: "/workspace/me",
     });
     if (r?.exitCode) throw new Error(r.stderr || `exit ${r.exitCode}`);
