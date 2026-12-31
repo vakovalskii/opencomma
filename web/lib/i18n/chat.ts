@@ -135,6 +135,12 @@ const ru: Record<string, string> = {
   "Scroll down and choose “Add to Home Screen”, then “Add”.": "Прокрутите вниз, выберите «На экран „Домой“», затем «Добавить».",
   "The app on the Home Screen may ask you to sign in once more.": "При первом запуске с экрана «Домой» может понадобиться войти ещё раз.",
   "Got it": "Понятно",
+  "Attach photos": "Прикрепить фото",
+  "Uploading…": "Загружаю…",
+  "Could not attach {name}: {error}": "Не удалось прикрепить {name}: {error}",
+  "Draw a picture": "Нарисуй картинку",
+  "Drawing, usually 1–3 minutes…": "Рисую, обычно это 1–3 минуты…",
+  "The picture did not work out": "Картинка не получилась",
 };
 
 export default ru;

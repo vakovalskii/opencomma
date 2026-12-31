@@ -108,6 +108,9 @@ function mcpText(result: any): string | undefined {
   return texts.length ? texts.join("\n") : JSON.stringify(result, null, 2);
 }
 
+export const DRAWING = "drawing:";
+export const isDrawing = (p: Part) => p.type === "image" && p.path === DRAWING;
+
 export function itemToPart(item: any): Part | null {
   switch (item.type) {
     case "agentMessage":
@@ -124,7 +127,10 @@ export function itemToPart(item: any): Part | null {
     case "imageView":
       return item.path ? { type: "image", itemId: item.id, path: item.path } : null;
     case "imageGeneration":
-      return item.savedPath ? { type: "image", itemId: item.id, path: item.savedPath } : null;
+      // Рисует 1–3 минуты: пока файла нет, показываем заглушку, иначе кажется, что агент завис.
+      if (item.savedPath) return { type: "image", itemId: item.id, path: item.savedPath };
+      if (item.failure || item.status === "failed") return { type: "text", itemId: item.id, text: `⚠️ ${tr("The picture did not work out")}${item.failure?.message ? `: ${item.failure.message}` : ""}` };
+      return { type: "image", itemId: item.id, path: DRAWING };
     case "fileChange": {
       const changes: any[] = item.changes ?? [];
       const verb = (k: any) => ({ add: "+", delete: "−", update: "~" })[(k?.type ?? k) as string] ?? "~";
@@ -186,7 +192,8 @@ export function userText(item: any): string {
 
 export function userParts(item: any): Part[] {
   const images: Part[] = (item.content ?? []).filter((c: any) => c.type === "localImage").map((c: any, i: number) => ({ type: "image", itemId: `${item.id}-img${i}`, path: c.path }));
-  return [...images, { type: "text", itemId: item.id, text: userText(item) }];
+  const text = userText(item);
+  return [...images, ...(text || !images.length ? [{ type: "text" as const, itemId: item.id, text }] : [])];
 }
 
 export function turnsToMessages(turns: any[], meta: (turnId: string) => TurnMeta): Msg[] {
@@ -198,7 +205,7 @@ export function turnsToMessages(turns: any[], meta: (turnId: string) => TurnMeta
         out.push({ id: `u-${turn.id}`, role: "user", turnId: turn.id, parts: userParts(item) });
       } else {
         const p = itemToPart(item);
-        if (p) parts.push(p);
+        if (p && !(isDrawing(p) && turn.status !== "inProgress")) parts.push(p);
       }
     }
     if (turn.error) parts.push({ type: "text", itemId: `err-${turn.id}`, text: `⚠️ ${turn.error.message ?? tr("turn failed")}` });

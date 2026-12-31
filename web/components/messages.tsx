@@ -13,6 +13,7 @@ import { t } from "@/lib/i18n";
 import type { ToolArgs, TurnMeta } from "@/lib/messages";
 import { Icon, type IconName } from "./icons";
 import { Markdown } from "./markdown";
+import { DRAWING } from "@/lib/messages";
 import { LocalImage } from "./local-image";
 
 const iconBtn = "rounded-md p-1.5 text-[var(--faint)] hover:bg-[var(--panel)] hover:text-[var(--fg)]";
@@ -302,5 +303,10 @@ function Elicitation({ req, onAnswer }: { req: ServerRequest; onAnswer: (r: Serv
 
 // Картинка агента (imageView / imageGeneration) — из файла харнесса через fs/readFile.
 function AgentImage({ image }: { image: string }) {
+  if (image === DRAWING) return (
+    <div role="status" className="my-1.5 grid h-48 w-64 max-w-full animate-pulse place-items-center rounded-xl bg-[var(--panel-2)] px-4 text-center text-sm text-[var(--muted)]" data-drawing>
+      {t("Drawing, usually 1–3 minutes…")}
+    </div>
+  );
   return <div className="my-1.5"><LocalImage path={image} /></div>;
 }

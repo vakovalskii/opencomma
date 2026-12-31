@@ -2,6 +2,7 @@
 
 // Одно окно чата: свой тред, своя модель, свои ходы и одобрения. Окон на экране до четырёх,
 // соединение с codex у них общее — события сюда приносит рабочая область (chat.tsx), окно само фильтрует по threadId.
+import { preparePhoto } from "@/lib/photo";
 import { memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import {
   AssistantRuntimeProvider,
@@ -11,7 +12,7 @@ import {
   type AppendMessage,
 } from "@assistant-ui/react";
 import type { ServerRequest } from "@/lib/codex-client";
-import { actionsOf, changedFiles, itemToPart, toThreadMessage, turnsToMessages, userParts, userText, type Action, type ChangedFile, type Msg, type Part, type TurnMeta } from "@/lib/messages";
+import { isDrawing, actionsOf, changedFiles, itemToPart, toThreadMessage, turnsToMessages, userParts, userText, type Action, type ChangedFile, type Msg, type Part, type TurnMeta } from "@/lib/messages";
 import { t } from "@/lib/i18n";
 import { COMMANDS, INIT_PROMPT, parse, suggest, type SlashCommand } from "@/lib/slash";
 import { store } from "@/lib/store";
@@ -235,7 +236,7 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
       case "turn/completed":
         finished.current.add(p.turn.id);
         setTurnId((t) => (t === p.turn.id ? null : t));
-        setMessages((ms) => ms.map((m) => (m.id === `a-${p.turn.id}` ? { ...m, running: false } : m)));
+        setMessages((ms) => ms.map((m) => (m.id === `a-${p.turn.id}` ? { ...m, running: false, parts: m.parts.filter((x) => !isDrawing(x)) } : m)));
         // Live turns: measured in the browser from the same point as TTFT, otherwise TTFT can exceed the total
         // (the server's duration skips the network). Turns seen only in history keep the server's number.
         patchMeta(p.turn.id, { durationMs: meta.current[p.turn.id]?.startedAt ? Date.now() - meta.current[p.turn.id].startedAt! : p.turn.durationMs });
@@ -311,6 +312,12 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
 
   // Вложения поля ввода: картинки из буфера (уже лежат файлом в харнессе) и свёрнутые длинные вставки.
   const [images, setImages] = useState<{ path: string; url: string }[]>([]);
+  const imagesRef = useRef(images);
+  imagesRef.current = images;
+  const [uploading, setUploading] = useState(0);
+  const uploads = useRef<Promise<unknown>>(Promise.resolve()); // отправка ждёт, пока догрузятся фото
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [dropping, setDropping] = useState(false);
   const [pastes, setPastes] = useState<{ n: number; text: string; lines: number }[]>([]);
   const pasteN = useRef(0);
   const [editing, setEditing] = useState<string | null>(null); // data: URL картинки в редакторе
@@ -319,10 +326,14 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
   const startTurn = async (typed: string) => {
     // Токены вставок → полный текст; картинки уходят отдельными localImage.
     const text = pastes.reduce((acc, p) => acc.replace(pasteToken(p), p.text), typed);
-    const imgs = images.map((i) => i.path);
+    await uploads.current;
+    await new Promise((r) => setTimeout(r)); // последнее фото попадает в imagesRef после рендера
+    const sent = imagesRef.current;
+    const imgs = sent.map((i) => i.path);
+    if (!text && !imgs.length) return;
     setPastes([]);
     setImages([]);
-    const parts = (itemId: string): Part[] => [...imgs.map((path, i) => ({ type: "image" as const, itemId: `${itemId}-img${i}`, path })), { type: "text", itemId, text }];
+    const parts = (itemId: string): Part[] => [...imgs.map((path, i) => ({ type: "image" as const, itemId: `${itemId}-img${i}`, path })), ...(text ? [{ type: "text" as const, itemId, text }] : [])];
     // Пузырь сообщения сразу, не дожидаясь thread/start и turn/start (в новом чате это секунды); ensureTurn заменит его настоящим.
     setMessages((ms) => [...ms.filter((m) => m.id !== "u-pending" && m.id !== "notice"), { id: "u-pending", role: "user", turnId: "", parts: parts("u-pending") }]);
     toBottom();
@@ -332,6 +343,8 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
       // Not sent: the text goes back into the input and the reason is shown, nothing disappears silently.
       setMessages((ms) => ms.filter((m) => m.id !== "u-pending"));
       runtime.thread.composer.setText(typed);
+      setImages((is) => [...sent, ...is]);
+      setPastes(pastes);
       notice(t("Message not sent: {error}", { error: e?.message ?? String(e) }));
     }
   };
@@ -346,7 +359,7 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
     const startedAt = Date.now();
     const res = await api.request("turn/start", {
       threadId: tid,
-      input: [...imgs.map((path) => ({ type: "localImage", path })), { type: "text", text, text_elements: [] }],
+      input: [...imgs.map((path) => ({ type: "localImage", path })), ...(text ? [{ type: "text", text, text_elements: [] }] : [])],
       model: s?.model,
       effort: s?.effort || null,
     });
@@ -476,8 +489,8 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
     convertMessage: toThreadMessage,
     onNew: async (m) => {
       const tx = textOf(m);
-      if (!images.length && /^[/!]/.test(tx) && (await runCommand(tx))) return;
-      if (tx || images.length) await startTurn(tx);
+      if (!images.length && !uploading && /^[/!]/.test(tx) && (await runCommand(tx))) return;
+      if (tx || images.length || uploading) await startTurn(tx);
     },
     onEdit: async (m) => { const t = textOf(m); if (t && m.sourceId) await rerun(m.sourceId, t); },
     onReload: async (parentId) => {
@@ -521,8 +534,32 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
 
   const saveImage = async (png: Blob, url: string) => {
     setEditing(null);
+    await uploadImage(png, url, "png");
+  };
+
+  // Кнопка и перетаскивание: сразу несколько фото, без редактора.
+  const addPhotos = (files: File[]) => {
+    if (!files.length) return;
+    setUploading((n) => n + files.length);
+    const job = async () => {
+      for (const f of files) {
+        try {
+          const { blob, ext } = await preparePhoto(f);
+          await uploadImage(blob, URL.createObjectURL(blob), ext);
+        } catch (e: any) {
+          notice(t("Could not attach {name}: {error}", { name: f.name, error: e?.message ?? String(e) }));
+        } finally {
+          setUploading((n) => n - 1);
+        }
+      }
+    };
+    uploads.current = uploads.current.then(job);
+  };
+  const hasFiles = (e: React.DragEvent) => e.dataTransfer.types.includes("Files");
+
+  const uploadImage = async (png: Blob, url: string, ext: string) => {
     const dir = `${ctx.cwd ?? CWD}/.paddock/uploads/${threadIdRef.current ?? "new"}`;
-    const path = `${dir}/${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}.png`;
+    const path = `${dir}/${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 23)}.${ext}`;
     const bytes = new Uint8Array(await png.arrayBuffer());
     let bin = "";
     for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -593,6 +630,14 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
     } else if (e.key === "Escape") setHintsOff(true);
   };
 
+  // «Нарисовать»: у Codex встроенный генератор, достаточно попросить словами.
+  const startDrawing = () => {
+    const c = runtime.thread.composer;
+    const cur = c.getState().text.trim();
+    c.setText(cur ? `${t("Draw a picture")}: ${cur}` : `${t("Draw a picture")}: `);
+    paneRef.current?.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus();
+  };
+  const sendButton = "grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] text-black shadow-[0_0_18px_-4px_var(--accent)] transition-opacity disabled:opacity-30 disabled:shadow-none";
   const composer = (
     <div className="relative space-y-2">
       {hints && (
@@ -607,18 +652,26 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
         </div>
       )}
       {approvals.map((req) => <Approval key={req.id} req={req} onAnswer={answer} />)}
-      <ComposerPrimitive.Root className="composer rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-2 transition-colors focus-within:border-[var(--accent)]/40">
-        {(images.length > 0 || pastes.length > 0) && (
+      <ComposerPrimitive.Root
+        onDragOver={(e) => { if (hasFiles(e)) { e.preventDefault(); setDropping(true); } }}
+        onDragLeave={() => setDropping(false)}
+        onDrop={(e) => { if (!hasFiles(e)) return; e.preventDefault(); setDropping(false); addPhotos([...e.dataTransfer.files].filter((f) => f.type.startsWith("image/"))); }}
+        className={`composer rounded-2xl border bg-[var(--panel)] p-2 transition-colors focus-within:border-[var(--accent)]/40 ${dropping ? "border-[var(--accent)]" : "border-[var(--border)]"}`}>
+        {/* Без HEIC в списке iPhone сам отдаёт снимки в JPEG. */}
+        <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden data-photo-input
+          onChange={(e) => { addPhotos([...(e.target.files ?? [])]); e.target.value = ""; }} />
+        {(images.length > 0 || pastes.length > 0 || uploading > 0) && (
           <div className="flex flex-wrap items-center gap-1.5 px-1.5 pt-1" data-attachments>
             {images.map((im) => (
               <span key={im.path} className="group/att relative">
                 <img src={im.url} alt="" title={im.path} className="h-14 w-14 rounded-lg border border-[var(--border)] object-cover" />
                 <button onClick={() => setImages((is) => is.filter((x) => x.path !== im.path))} title={t("Remove")}
-                  className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-[var(--panel-2)] text-[var(--muted)] opacity-0 shadow group-hover/att:opacity-100">
+                  className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-[var(--panel-2)] text-[var(--muted)] opacity-0 shadow group-hover/att:opacity-100 pointer-coarse:opacity-100">
                   <Icon name="plus" size={11} className="rotate-45" />
                 </button>
               </span>
             ))}
+            {Array.from({ length: uploading }, (_, i) => <span key={`up${i}`} title={t("Uploading…")} className="h-14 w-14 animate-pulse rounded-lg bg-[var(--panel-2)]" />)}
             {pastes.map((p) => (
               <span key={p.n} title={p.text.split("\n").slice(0, 12).join("\n")} data-paste-chip
                 className="flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--panel-2)] px-2 py-1 font-mono text-[11.5px] text-[var(--muted)]">
@@ -638,6 +691,14 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
           className={`${compact ? "max-h-40 min-h-9" : "max-h-60 min-h-11"} w-full resize-none bg-transparent px-2.5 py-2 leading-relaxed outline-none placeholder:text-[var(--faint)]`}
         />
         <div className="flex items-center gap-2 px-1">
+          <button type="button" disabled={!connected} onClick={() => photoInput.current?.click()} title={t("Attach photos")} aria-label={t("Attach photos")} data-attach
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[var(--muted)] hover:bg-[var(--panel-2)] hover:text-[var(--fg)] disabled:opacity-30">
+            <Icon name="image" size={18} />
+          </button>
+          <button type="button" onClick={startDrawing} title={t("Draw a picture")} aria-label={t("Draw a picture")} data-draw
+            className="-ml-1 grid h-9 w-9 shrink-0 place-items-center rounded-full text-[var(--muted)] hover:bg-[var(--panel-2)] hover:text-[var(--fg)]">
+            <Icon name="sparkle" size={18} />
+          </button>
           <span className="flex min-w-0 items-center gap-1.5 truncate rounded-lg border border-[var(--border)] px-2.5 py-1 font-mono text-xs text-[var(--muted)]" title={t("Codex working folder")}>
             <Icon name="folder" size={13} className="shrink-0 text-[var(--blue)]" />
             <span className="truncate">{ctx.cwd ?? CWD}</span>
@@ -650,9 +711,16 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
           </span>
           <span className="flex-1" />
           <ThreadPrimitive.If running={false}>
-            <ComposerPrimitive.Send className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] text-black shadow-[0_0_18px_-4px_var(--accent)] transition-opacity disabled:opacity-30 disabled:shadow-none">
-              <Icon name="arrowUp" size={18} strokeWidth={2.25} />
-            </ComposerPrimitive.Send>
+            {!draft.trim() && (images.length > 0 || uploading > 0) ? (
+              // Одни фото без текста: штатная кнопка при пустом поле неактивна.
+              <button type="button" onClick={() => void startTurn("")} title={t("Send")} data-send-photos className={sendButton}>
+                <Icon name="arrowUp" size={18} strokeWidth={2.25} />
+              </button>
+            ) : (
+              <ComposerPrimitive.Send className={sendButton}>
+                <Icon name="arrowUp" size={18} strokeWidth={2.25} />
+              </ComposerPrimitive.Send>
+            )}
           </ThreadPrimitive.If>
           <ThreadPrimitive.If running>
             <ComposerPrimitive.Cancel className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[var(--accent)]/50 text-[var(--accent)]" title={t("Stop")}>

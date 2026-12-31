@@ -3,6 +3,7 @@ import type { SVGProps } from "react";
 
 const paths = {
   plus: "M12 5v14M5 12h14",
+  image: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8.5 10a1.500 1.500 0 1 0 0-3 1.500 1.500 0 0 0 0 3zM21 15l-5-5L5 21",
   search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3",
   chevron: "M6 9l6 6 6-6",
   check: "M20 6 9 17l-5-5",

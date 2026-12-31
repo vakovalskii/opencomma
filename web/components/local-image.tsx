@@ -22,6 +22,26 @@ export function makeReader(request: (m: string, p: unknown) => Promise<any>): Re
 
 export const isLocalImage = (src: string) => src.startsWith("/") && /\.(png|jpe?g|webp|gif)$/i.test(src);
 
+// iPhone не скачивает data:-ссылки, а открывает их вместо страницы. На телефоне отдаём файл в «Поделиться»
+// (там «Сохранить изображение»), на компьютере — обычная загрузка через blob:.
+async function saveImage(src: string, path: string) {
+  const type = mime(path);
+  const bytes = Uint8Array.from(atob(src.slice(src.indexOf(",") + 1)), (c) => c.charCodeAt(0));
+  const file = new File([bytes], path.split("/").pop() || "image.png", { type });
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; }
+    catch (e) { if ((e as Error).name === "AbortError") return; } // закрыли окно сами
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = file.name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
 export function LocalImage({ path, alt, size = "md" }: { path: string; alt?: string; size?: "sm" | "md" }) {
   const read = useContext(ImageReader);
   const [src, setSrc] = useState<string | null>(null);
@@ -53,10 +73,13 @@ export function LocalImage({ path, alt, size = "md" }: { path: string; alt?: str
         <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/85 p-6" onClick={() => setOpen(false)}>
           <img src={src} alt={alt ?? ""} className="max-h-[85vh] max-w-[92vw] rounded-lg shadow-2xl" />
           <div className="flex items-center gap-3 font-mono text-xs text-[var(--muted)]" onClick={(e) => e.stopPropagation()}>
-            <span>{path}</span>
-            <a href={src} download={path.split("/").pop()} className="flex items-center gap-1 rounded-md border border-[var(--border)] px-2 py-1 hover:text-[var(--fg)]">
+            <span className="hidden truncate sm:inline">{path}</span>
+            <button onClick={() => void saveImage(src, path)} data-save-image className="flex shrink-0 items-center gap-1 rounded-md border border-[var(--border)] px-3 py-2 hover:text-[var(--fg)]">
               <Icon name="arrowUp" size={12} className="rotate-180" /> {t("download")}
-            </a>
+            </button>
+            <button onClick={() => setOpen(false)} title={t("Close")} aria-label={t("Close")} className="shrink-0 rounded-md border border-[var(--border)] p-2 hover:text-[var(--fg)]">
+              <Icon name="plus" size={14} className="rotate-45" />
+            </button>
           </div>
         </div>
       )}
