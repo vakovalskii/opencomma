@@ -1,6 +1,8 @@
 // Минимальный JSON-RPC клиент к codex app-server через /ws/codex.
 // Типы протокола: `codex app-server generate-ts` (здесь берём только нужные поля).
 
+import { t } from "./i18n";
+
 type Pending = { resolve: (v: any) => void; reject: (e: Error) => void };
 export type ServerRequest = { id: number | string; method: string; params: any };
 
@@ -19,16 +21,17 @@ export class CodexClient {
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
     const ws = new WebSocket(`${proto}//${location.host}/ws/codex`);
     this.ws = ws;
-    await new Promise<void>((resolve, reject) => {
-      ws.onopen = () => resolve();
-      ws.onerror = () => reject(new Error("websocket error"));
-    });
-    ws.onmessage = (e) => this.dispatch(JSON.parse(String(e.data)));
+    // До открытия: если не удалась сама попытка, onClose тоже должен сработать, иначе переподключений больше не будет.
     ws.onclose = () => {
       for (const p of this.pending.values()) p.reject(new Error("connection closed"));
       this.pending.clear();
       this.onClose();
     };
+    await new Promise<void>((resolve, reject) => {
+      ws.onopen = () => resolve();
+      ws.onerror = () => reject(new Error("websocket error"));
+    });
+    ws.onmessage = (e) => this.dispatch(JSON.parse(String(e.data)));
     await this.request("initialize", {
       clientInfo: { name: "opencomma-web", title: "OpenComma", version: "0.1.0" },
       capabilities: null,
@@ -39,6 +42,8 @@ export class CodexClient {
   request<T = any>(method: string, params: unknown): Promise<T> {
     const id = this.nextId++;
     return new Promise<T>((resolve, reject) => {
+      // send() в закрытый сокет молча теряет сообщение, и ответа ждали бы вечно.
+      if (this.ws?.readyState !== WebSocket.OPEN) return reject(new Error(t("no connection, try again in a few seconds")));
       this.pending.set(id, { resolve, reject });
       this.send({ id, method, params });
     });
