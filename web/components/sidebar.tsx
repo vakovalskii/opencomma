@@ -1,3 +1,4 @@
+import { InstallButton } from "./install";
 import { CommaLogo } from "./logo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { dayGroup } from "@/lib/format";
@@ -94,6 +95,8 @@ export function Sidebar({ threads, current, openIds, running, email, connected, 
         </nav>
 
         <SectionNav section={section} onSection={onSection} />
+
+        <InstallButton className="mx-3 mb-2" />
 
         <AccountCard info={account} loadUsage={loadUsage} resetLimits={resetLimits} />
 

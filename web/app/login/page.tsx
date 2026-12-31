@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { InstallButton } from "@/components/install";
 import { CommaLogo } from "@/components/logo";
 import { getLang, setLang, t } from "@/lib/i18n";
 
@@ -84,6 +85,7 @@ export default function Login() {
         <br />
         <span className="text-[var(--faint)]">{t("You sleep, and your agent is not in a coma.")}</span>
       </p>
+      <InstallButton />
       <div className="flex gap-1 font-mono text-xs" data-lang-toggle>
         {(["ru", "en"] as const).map((l) => (
           <button key={l} type="button" onClick={() => l !== getLang() && setLang(l)} title={t("Interface language")}

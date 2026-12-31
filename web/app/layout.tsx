@@ -1,7 +1,13 @@
 import "./globals.css";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 
-export const metadata = { title: "OpenComma" };
+export const metadata: Metadata = {
+  title: "OpenComma",
+  // Запуск с экрана «Домой» на iPhone: без панелей Safari, со своей иконкой (app/apple-icon.png).
+  appleWebApp: { capable: true, title: "OpenComma", statusBarStyle: "black" },
+};
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#161615" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

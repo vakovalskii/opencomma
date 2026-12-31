@@ -129,6 +129,12 @@ const ru: Record<string, string> = {
   "A dot ends the sentence. A comma keeps it going,": "Точка заканчивает. Запятая продолжает,",
   "You sleep, and your agent is not in a coma.": "Вы спите, а агент не в коме.",
   "The agent is in a coma, waking it up…": "Агент в коме, привожу в чувство…",
+  "Add to Home Screen": "Добавить на экран «Домой»",
+  "Open this site in Safari.": "Откройте этот сайт в Safari.",
+  "Tap Share (a square with an arrow up). If you don't see it, open the ••• menu first.": "Нажмите «Поделиться» (квадрат со стрелкой вверх). Если её не видно, сначала откройте меню •••.",
+  "Scroll down and choose “Add to Home Screen”, then “Add”.": "Прокрутите вниз, выберите «На экран „Домой“», затем «Добавить».",
+  "The app on the Home Screen may ask you to sign in once more.": "При первом запуске с экрана «Домой» может понадобиться войти ещё раз.",
+  "Got it": "Понятно",
 };
 
 export default ru;

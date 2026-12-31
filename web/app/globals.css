@@ -105,3 +105,6 @@ body {
 /* Плашка «агент в коме»: ждём 1,5 с, чтобы не мигала при обычном подключении. */
 .coma { visibility: hidden; animation: coma 0s 1.5s forwards; }
 @keyframes coma { to { visibility: visible; } }
+
+/* iPhone увеличивает страницу при фокусе на поле мельче 16px. */
+@media (pointer: coarse) { input, textarea, select { font-size: 16px !important; } }
