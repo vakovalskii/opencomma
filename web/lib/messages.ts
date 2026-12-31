@@ -108,6 +108,9 @@ function mcpText(result: any): string | undefined {
   return texts.length ? texts.join("\n") : JSON.stringify(result, null, 2);
 }
 
+// assistant-ui выбрасывает из ответов агента картинки, у которых адрес не https:/blob:/data: («Invalid image data format»).
+// Путь файла харнесса передаём под видом https и снимаем приставку при показе (AgentImage). Наружу такой запрос не уходит.
+export const HARNESS_FILE = "https://harness.invalid";
 export const DRAWING = "drawing:";
 export const isDrawing = (p: Part) => p.type === "image" && p.path === DRAWING;
 
@@ -235,7 +238,7 @@ export function toThreadMessage(m: Msg): ThreadMessageLike {
       p.type === "tool-call"
         ? { type: "tool-call", toolCallId: p.itemId, toolName: p.toolName, argsText: p.argsText, args: p.args, result: p.result, isError: p.isError }
         : p.type === "image"
-          ? { type: "image", image: p.path }
+          ? { type: "image", image: m.role === "assistant" ? HARNESS_FILE + p.path : p.path }
           : { type: p.type, text: p.text },
     ),
   };
