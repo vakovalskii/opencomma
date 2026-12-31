@@ -57,9 +57,47 @@
 
 在容器中添加自己的任务：`docker compose exec proactive-<user> node proactive.mjs add <id> "<cron>" "<任务>"`。另有 `list`、`run <id>`、`enable`、`disable`。
 
-无人值守时，智能体不发送、不删除、不花钱、不推送。它只自动接受"仅此一次"的权限；其余一律拒绝，并在收件箱中留下建议。
+智能体无需逐步审批即可工作：每一轮最长 2 小时，超时即中断。硬性边界不变：没有明确的"同意"，它不会以你的名义发送任何内容、不删除你的东西、不花钱、不推送；破坏性命令由 harness 规则（`harness/opencomma.rules`）拦截。凡是需要你决定的事，都会变成 `inbox/` 中的一条建议。
 
-## 运行
+**通知**可发到任意即时通讯工具：Telegram 机器人、任意入站 webhook（Slack、Mattermost、Discord、Rocket.Chat、Bitrix24）或 ntfy 推送。把 `docs/ops/notify.env.example` 复制到 `secrets/notify/<user>.env`；用 `docker compose exec proactive-<user> node proactive.mjs notify-test` 检查。带 `"notify": true` 的任务（晨报、观察）以及每次失败的运行都会推送。
+
+## 让智能体帮你安装
+
+把下面这段交给 Claude Code、Codex 或任何能通过 SSH 访问一台全新虚拟机的编程智能体：
+
+```text
+Install OpenComma from https://github.com/vakovalskii/opencomma on the VM <ip> (Ubuntu 24.04, root over SSH).
+1. Install Docker with the compose plugin and gVisor (runsc). Register runsc in /etc/docker/daemon.json with
+   "runtimeArgs": ["--network=host"], restart Docker, set HARNESS_RUNTIME=runsc in .env.
+2. Clone the repo to /home/opencomma/opencomma under a non-root user.
+3. secrets/web.env from docs/ops/web.env.example: random BETTER_AUTH_SECRET, PUBLIC_URL=https://<domain>.
+4. secrets/egress/gost.yaml from docs/ops/gost.yaml.example. Check from the VM: curl https://api.openai.com/v1/models.
+   403 unsupported_country means the VM needs an upstream proxy in the chain (see "Network layers").
+5. ./add-user.sh me --admin, then EDGE_BIND=127.0.0.1 docker compose up -d --build.
+6. docker compose exec web npm run create-user -- <email> <random password>; keep the password in secrets/<user>.password.
+7. Caddy on the host: caddy reverse-proxy --from <domain> --to 127.0.0.1:8088 (A record must already point at the VM).
+8. Verify: https://<domain>/login returns 200; run tests/live/audit.mjs as described in tests/live/README.md (after the model sign-in).
+Do not print secrets in the chat. Report the URL, where the password is, and what is still missing.
+```
+
+首次登录后，Dot 会先提示开启 2FA，然后登录 ChatGPT（device code）或添加其他模型服务商。
+
+## 托管
+
+任何运行 Ubuntu 22.04/24.04 的 KVM 虚拟机都可以：gVisor 以 `systrap` 模式运行，不需要嵌套虚拟化。
+
+| 服务商 | 说明 |
+|---|---|
+| **Timeweb Cloud** | 已测试（ru-2，2 vCPU / 4 GB，3 640 ₽/月）。俄罗斯 IP：访问模型 API 需要上游代理层 |
+| Selectel、VK Cloud、Yandex Cloud | 同 Timeweb：适合数据留在俄罗斯，必须配上游代理 |
+| Hetzner Cloud | 欧盟最便宜（CX22/CPX21），可直连模型 API |
+| DigitalOcean、Vultr、Linode（Akamai）、Scaleway、OVHcloud | 直连模型 API，按小时计费 |
+| AWS EC2 / Lightsail、Google Compute Engine、Azure | 可用；GCP 的 GKE Sandbox 还原生提供 gVisor |
+| 自有机器（NUC、家用服务器） | 可用；用 Caddy 或隧道提供 TLS |
+
+资源规格见下文"扩展"。
+
+## 手动运行
 
 需要：
 - **虚拟机**：Ubuntu 24.04，1–2 人用 2 vCPU / 4 GB / 40 GB，Docker 及 compose 插件。
@@ -80,6 +118,54 @@ docker compose exec web npm run create-user -- me@hub.local '<密码>'
 
 更多：[docs/ops/deploy.md](docs/ops/deploy.md)（部署方式沿用 Paddock）。
 
+## 隔离
+
+推荐的分层是 **虚拟机 → Docker → gVisor**，每个用户一个容器：
+
+| 层 | 防住什么 |
+|---|---|
+| 虚拟机 | 你的其他业务和笔记本不与智能体共用内核 |
+| gVisor（`runsc`） | 智能体的系统调用落在 gVisor 的用户态内核，而不是宿主机内核：逃逸容器需要 gVisor 漏洞再加宿主机漏洞 |
+| Docker | 非 root（uid 1000），`cap_drop: ALL`，`no-new-privileges`，CPU 和内存限制，不挂载 Docker socket |
+| 网络 | harness 位于 `internal` 网络：除 `egress` 代理外完全没有出网路径；局域网、宿主机和云元数据在代理处被屏蔽 |
+| 密钥 | harness 只能看到自己的 capability 令牌；模型密钥存在它自己的 `auth.json` 中；web 密钥和其他用户的卷都不挂载 |
+| web | 密码 + TOTP 2FA，WebSocket origin 校验（`PUBLIC_URL`），ACP 使用每用户独立的集成令牌 |
+
+在自己的容器里，智能体可以自由行动：Codex 自带的沙箱已关闭（`danger-full-access`），因为容器本身*就是*沙箱，也没有逐步审批。智能体出错的最坏结果，只会波及它自己的工作区和它自己的模型账号。
+
+## 扩展
+
+一个智能体 = `harness-<user>` + `proactive-<user>`（+ 可选的 `browser-<user>`）。在测试虚拟机上的实测：
+
+| | 空闲 | 执行一轮时 |
+|---|---|---|
+| harness（Codex app-server + ACP 网关） | 约 250 MB 内存，CPU 约 0 | 0.5–1 GB，执行命令时占 1 vCPU |
+| proactive（调度器） | 约 30 MB，上限 128 MB | 相同 |
+| 浏览器（Chromium，可选） | 约 400 MB | 最多 2 GB |
+| 磁盘 | 镜像 1.4 GB，所有用户共享；每用户约 200 MB + 其数据 | |
+
+经验值：**4 GB 虚拟机 2–3 个智能体，8 GB 6–8 个，16 GB 12–15 个**（各轮很少重叠；请设置 `HARNESS_MEM` 和 `HARNESS_CPUS`）。用 `./add-user.sh <name>` 和 `docker compose up -d` 添加成员；每人有独立的卷、令牌和任务。一台虚拟机不够时，可把用户分到同一域名后的多台虚拟机（按用户路由 `/acp` 和 WebSocket），或把每用户的 compose 文件迁到 Kubernetes，使用 `runtimeClassName: gvisor`。
+
+**智能体如何常驻。** harness 容器一直运行（`restart: unless-stopped`）。它的 home 卷保存模型登录、会话线程和技能；`/workspace` 保存本体和数据源。重建或升级镜像不会丢失任何东西。调度器按 cron 通过 ACP 唤醒它；浏览器和 IDE 连接的是同一批 Codex 线程。
+
+## 网络分层
+
+1. **上游代理（在模型 API 被屏蔽的地区必需）。** `egress`（gost）是唯一出口。配上 HTTP/SOCKS 代理链，或在旁边运行 VLESS/Xray 客户端，智能体就能部署在俄罗斯的虚拟机上并照常访问 OpenAI。
+2. **浏览器用的住宅代理。** 电商和分类信息网站（Avito、Ozon 等）会屏蔽数据中心 IP。给浏览器单独一条经住宅或家庭代理的链：即 `docs/ops/gost.yaml.example` 中的第二个 gost 服务 `:8081`；在 `.env` 中设置 `BROWSER_PROXY=egress:8081`。模型流量仍走第一条链。
+3. **更换模型。** Codex 可对接任何支持 Responses API 的 OpenAI 兼容服务，因此可以用 vLLM、SGLang 或 Ollama 运行 Qwen、DeepSeek 等开源模型来替代 ChatGPT 订阅，部署在自己的 GPU 机器或服务商处：
+
+   ```toml
+   # ~/.codex/config.toml in the harness (Settings → Codex in the UI)
+   model = "qwen3-coder"
+   model_provider = "local"
+   [model_providers.local]
+   name = "local vLLM"
+   base_url = "http://gpu-box:8000/v1"
+   wire_api = "responses"
+   ```
+
+   把服务商主机加入 gost 的 bypass 或代理链，确保 harness 能访问到它。
+
 ## 代理（egress）
 
 harness、web 和浏览器只能通过 `egress` 容器（gost）访问互联网。harness 本身没有外网：它们位于 `internal` 网络中。
@@ -92,6 +178,8 @@ harness、web 和浏览器只能通过 `egress` 容器（gost）访问互联网�
 - **已用 gost 3.3.2 测试**：外部网站返回 200，局域网和元数据返回 503。
 
 ## 将智能体接入 IDE（ACP）
+
+ACP 由我们自己的网关（`harness/acp-bridge.mjs`）提供：对外讲 ACP，对内连 Codex app-server，所以一个 ACP 会话就是一个普通的 Codex 线程，与网页聊天共享同样的记忆、技能和本体。提示中的图片、工具调用、计划和取消操作都会被映射。
 
 ```bash
 npm i -g ./clients            # 或 npx opencomma-acp
@@ -111,14 +199,17 @@ export OPENCOMMA_TOKEN=$(cat secrets/integrations/me.token)
 - **Telegram 实时会话**：`docker compose --profile browser up -d browser-<user>`，通过 KasmVNC（经 SSH 隧道）扫码登录一次。智能体通过 CDP 读取标签页。
 - **ChatGPT**：Settings → Data controls → Export。把 `conversations.json` 放入 `/workspace/inbox/chatgpt/`。
 
+## 在浏览器中
+
+Dot 不只显示文字，还原生呈现 Codex 的所有动作：生成的图片、它查看的图片、带输出的 shell 命令、文件修改、网页搜索、计划和工具调用。你可以附加图片、音频和文件（按钮、拖放或粘贴），也可以录语音消息；它们会作为原生图像和音频输入交给 Codex。Dot 工作时发送的消息会被引导进正在进行的这一轮。
+
 ## 状态
 
-原型。已可用并测试：镜像构建、ACP 桥、调度器（经测试用 ACP 智能体完成一轮）、stdio 客户端、cron、web 类型检查。待完成：
-- 在真实虚拟机上运行；
+原型，已在真实虚拟机上运行。实时审计（`tests/live/audit.mjs`）全部通过：模型选择、聊天、shell 工具、重连后的记忆、steering、免审批运行、破坏性命令防护、egress（可访问模型 API，元数据和直连出口被屏蔽）、本体写入、自我认知、图像生成、视觉、ACP。待完成：
 - 无需 SSH 隧道的浏览器登录；
 - 在界面中编辑任务；
 - 在界面中浏览本体（ontoship 图谱）；
-- Telegram 通知。
+- 浏览器中的实时语音（Codex `in_app_voice`）。
 
 ## 许可证
 
