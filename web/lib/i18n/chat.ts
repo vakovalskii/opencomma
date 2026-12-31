@@ -125,6 +125,10 @@ const ru: Record<string, string> = {
   "Read chat": "Чтение чата",
   "Open chats": "Открытые чаты",
   "waiting for the answer…": "ждём ответа…",
+  "Where were we,": "На чём мы остановились,",
+  "A dot ends the sentence. A comma keeps it going,": "Точка заканчивает. Запятая продолжает,",
+  "You sleep, and your agent is not in a coma.": "Вы спите, а агент не в коме.",
+  "The agent is in a coma, waking it up…": "Агент в коме, привожу в чувство…",
 };
 
 export default ru;

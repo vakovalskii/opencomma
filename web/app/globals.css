@@ -101,3 +101,7 @@ body {
 .md table { border-collapse: collapse; font-size: 0.92em; display: block; overflow-x: auto; }
 .md th, .md td { border: 1px solid var(--border); padding: 0.35em 0.7em; text-align: left; }
 .md th { background: var(--panel); font-weight: 600; }
+
+/* Плашка «агент в коме»: ждём 1,5 с, чтобы не мигала при обычном подключении. */
+.coma { visibility: hidden; animation: coma 0s 1.5s forwards; }
+@keyframes coma { to { visibility: visible; } }

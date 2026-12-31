@@ -700,13 +700,13 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
             // В сетке поле ввода всегда внизу — чтобы в ряду окон оно стояло на одной высоте.
             <>
               <div className="glow flex flex-1 items-center justify-center px-4">
-                <h1 className="text-center text-xl font-semibold tracking-tight">{t("What are we building?")}</h1>
+                <h1 className="text-center text-xl font-semibold tracking-tight">{t("Where were we,")}</h1>
               </div>
               <div className="w-full px-3 pb-3">{composer}</div>
             </>
           ) : empty ? (
             <div className={`glow flex flex-1 flex-col items-center justify-center px-4 ${compact ? "pb-6" : "pb-24"}`}>
-              <h1 className={`mb-5 text-center font-semibold tracking-tight ${compact ? "text-xl" : "text-2xl md:text-[28px]"}`}>{t("What are we building?")}</h1>
+              <h1 className={`mb-5 text-center font-semibold tracking-tight ${compact ? "text-xl" : "text-2xl md:text-[28px]"}`}>{t("Where were we,")}</h1>
               <div className={`w-full ${compact ? "max-w-xl" : "max-w-3xl"}`}>{composer}</div>
             </div>
           ) : (

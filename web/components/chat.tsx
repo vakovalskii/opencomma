@@ -433,6 +433,12 @@ function Workspace({ email }: { email: string }) {
           </button>
         )}
 
+        {!connected && (
+          <div role="status" className="coma absolute left-1/2 top-14 z-20 -translate-x-1/2 rounded-full border border-[var(--border)] bg-[var(--panel)] px-4 py-1.5 text-sm shadow-xl shadow-black/40">
+            {t("The agent is in a coma, waking it up…")}
+          </div>
+        )}
+
         <div className="flex h-10 shrink-0 items-center gap-1 border-b border-[var(--border)]/60 px-2">
           <button onClick={toggleSidebar} title={t("Chats")} data-sidebar-toggle
             className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg hover:bg-[var(--panel)] ${collapsed ? "text-[var(--muted)]" : "text-[var(--faint)]"}`}>

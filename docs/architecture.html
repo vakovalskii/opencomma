@@ -133,9 +133,9 @@ code{overflow-wrap:anywhere;font-size:14px}
 <tr><td>edge</td><td>nginx, единственный порт наружу, TLS снимает хост (Caddy/Traefik)</td><td>outside + core</td><td>read-only конфиг</td></tr>
 <tr><td>web</td><td>UI OpenComma и кокпит на 4 чата, 2FA, WS-мост чата, вход <code>/acp</code> по токену интеграции</td><td>core</td><td>cap_drop ALL</td></tr>
 <tr><td>egress</td><td>gost, цепочка прокси с переключением, здоровье по каждому API</td><td>core + outside</td><td>read-only, 128 МБ</td></tr>
-<tr><td class="k">harness-&lt;user&gt;</td><td>Codex CLI app-server и ACP-шлюз, скиллы, импортёры, тома с историей и workspace</td><td>только core (internal)</td><td>gVisor runsc, cap_drop ALL, 6 ГБ</td></tr>
-<tr><td>proactive-&lt;user&gt;</td><td>планировщик задач, ACP-клиент, журнал запусков</td><td>core</td><td>128 МБ, 0.25 CPU</td></tr>
-<tr><td>browser-&lt;user&gt;</td><td>Chromium с постоянным профилем (Telegram/Bitrix web), CDP для агента. Профиль compose <code>browser</code></td><td>core, через egress</td><td>отдельный контейнер</td></tr>
+<tr><td class="k">harness-&lt;user&gt;</td><td>Codex CLI app-server и ACP-шлюз, скиллы, импортёры, тома с историей и workspace</td><td>только своя u-&lt;user&gt; (internal)</td><td>gVisor runsc, cap_drop ALL, 6 ГБ</td></tr>
+<tr><td>proactive-&lt;user&gt;</td><td>планировщик задач, ACP-клиент, журнал запусков</td><td>u-&lt;user&gt;</td><td>128 МБ, 0.25 CPU</td></tr>
+<tr><td>browser-&lt;user&gt;</td><td>Chromium с постоянным профилем (Telegram/Bitrix web), CDP для агента. Профиль compose <code>browser</code></td><td>u-&lt;user&gt;, через egress</td><td>отдельный контейнер</td></tr>
 </tbody></table></div>
 <p style="color:var(--mut);margin-top:14px">Минимум на одного пользователя — два контейнера: харнесс и проактивный слой. Общие web, edge и egress делят все пользователи одной ВМ. Для изоляции выбирайте отдельную ВМ на человека или gVisor на общей. Прототип: 2 vCPU, 4 ГБ, 40 ГБ.</p>
 </section>

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Живой аудит OpenComma: гоняет настоящего агента в харнессе пользователя и печатает таблицу PASS/FAIL.
-// Запуск на сервере из сети core (там видны harness-<user>:4500/4600):
-//   docker run --rm --network opencomma_core -v $PWD/tests/live:/t:ro -v $PWD/secrets/tokens:/tok:ro \
+// Запуск на сервере из сети пользователя u-<user> (там видны harness-<user>:4500/4600):
+//   docker run --rm --network opencomma_u-me -v $PWD/tests/live:/t:ro -v $PWD/secrets/tokens:/tok:ro \
 //     -e U=me --entrypoint node opencomma-harness /t/audit.mjs
 // Переменные: U (пользователь), ONLY=имя,имя (выборка), LONG=1 (длинная автономная задача, до 2 ч).
 import { createRequire } from "node:module";

@@ -12,7 +12,11 @@
 
 Архитектура одной страницей: [docs/architecture.html](docs/architecture.html). Безопасность и аудит: [SECURITY.md](SECURITY.md).
 
-Основа — веб-кокпит Paddock (MIT): кокпит на 4 чата лежит на `/`, OpenComma — на `/dot`.
+Основа — веб-кокпит Paddock (MIT).
+
+## Почему запятая
+
+Точка заканчивает предложение, запятая продолжает. Агент тоже продолжает: помнит, на чём вы остановились, и идёт дальше. А ещё *comma* созвучна с комой, в которую обычный ассистент впадает, как только закрыли вкладку. Этот не впадает: задачи по расписанию идут, пока вы спите.
 
 ## OpenComma и OpenDots
 
@@ -36,7 +40,7 @@
 
 | папка | что |
 |---|---|
-| `web/` | Next.js: OpenComma (`/dot`), кокпит, вход с 2FA, WS-мост чата, вход `/acp` для интеграций, `/api/proactive` |
+| `web/` | Next.js: кокпит (до 4 чатов, фоновые задачи, браузер, прокси), вход с 2FA, WS-мост чата, вход `/acp` для интеграций, `/api/proactive` |
 | `harness/` | образ харнесса: Codex CLI, ACP-шлюз (`acp-bridge.mjs`), скиллы ontoship, импортёры |
 | `harness/importers/` | Bitrix24 (вебхук `im`), экспорт Telegram (JSON), экспорт ChatGPT (`conversations.json`) |
 | `proactive/` | планировщик: cron, ACP-клиент, встроенные задачи (`builtin-jobs.json`), общая инструкция (`preamble.md`) |
@@ -102,7 +106,7 @@ Do not print secrets in the chat. Report the URL, where the password is, and wha
 Нужно:
 - **ВМ**: Ubuntu 24.04, 2 vCPU / 4 ГБ / 40 ГБ на одного-двух человек, Docker с compose plugin.
 - **gVisor**: поставить `runsc` и прописать его в `/etc/docker/daemon.json` с `"runtimeArgs": ["--network=host"]`. Это сетевое пространство самого контейнера, а не хоста: без этого флага под gVisor не работает внутренний DNS Docker, и харнесс не видит `egress`. Затем перезапустить Docker и задать `HARNESS_RUNTIME=runsc` в `.env`. На маленькой ВМ ещё задать `HARNESS_CPUS` и `HARNESS_MEM`.
-- **Домен**: например `dot.example.com`, A-запись на IP ВМ. TLS выпускает Caddy или Traefik на хосте и проксирует на `127.0.0.1:8088`. Тот же адрес задаётся в `PUBLIC_URL` в `secrets/web.env`: без него браузерный WebSocket отклоняется (защита от CSWSH).
+- **Домен**: например `comma.example.com`, A-запись на IP ВМ. TLS выпускает Caddy или Traefik на хосте и проксирует на `127.0.0.1:8088`. Тот же адрес задаётся в `PUBLIC_URL` в `secrets/web.env`: без него браузерный WebSocket отклоняется (защита от CSWSH).
 - **Модель**: вход в ChatGPT по device-code из UI или любой OpenAI-совместимый провайдер с Responses API.
 
 ```bash
@@ -114,7 +118,7 @@ EDGE_BIND=127.0.0.1 docker compose up -d --build
 docker compose exec web npm run create-user -- me@hub.local '<пароль>'
 ```
 
-Затем откройте `https://dot.example.com/dot`.
+Затем откройте `https://comma.example.com`.
 
 Подробнее: [docs/ops/deploy.md](docs/ops/deploy.md) (деплой унаследован от Paddock).
 
@@ -183,7 +187,7 @@ ACP обслуживает наш собственный шлюз (`harness/acp-
 
 ```bash
 npm i -g ./clients            # или npx opencomma-acp
-export OPENCOMMA_URL=wss://dot.example.com/acp
+export OPENCOMMA_URL=wss://comma.example.com/acp
 export OPENCOMMA_TOKEN=$(cat secrets/integrations/me.token)
 ```
 

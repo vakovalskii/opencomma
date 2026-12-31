@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { CommaLogo } from "@/components/logo";
 import { getLang, setLang, t } from "@/lib/i18n";
 
 export default function Login() {
@@ -49,7 +50,7 @@ export default function Login() {
     <main className="glow flex min-h-full flex-col items-center justify-center gap-3 p-4">
       <form onSubmit={submit} className="w-full max-w-sm space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-6 shadow-2xl shadow-black/40">
         <div className="mb-2 flex items-center gap-2">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] font-mono text-sm font-bold text-black">{">_"}</span>
+          <CommaLogo size={32} />
           <h1 className="text-lg font-semibold">OpenComma</h1>
         </div>
         {/* key у полей обязательны: без них React отдаёт поле пароля под код, и пароль виден открытым текстом. */}
@@ -78,6 +79,11 @@ export default function Login() {
           {busy ? "…" : needCode ? t("Verify") : t("Sign in")}
         </button>
       </form>
+      <p className="max-w-sm text-center text-sm text-[var(--muted)]">
+        {t("A dot ends the sentence. A comma keeps it going,")}
+        <br />
+        <span className="text-[var(--faint)]">{t("You sleep, and your agent is not in a coma.")}</span>
+      </p>
       <div className="flex gap-1 font-mono text-xs" data-lang-toggle>
         {(["ru", "en"] as const).map((l) => (
           <button key={l} type="button" onClick={() => l !== getLang() && setLang(l)} title={t("Interface language")}

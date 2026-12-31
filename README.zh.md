@@ -12,7 +12,11 @@
 
 一页看懂架构：[docs/architecture.html](docs/architecture.html)。安全模型与审计：[SECURITY.md](SECURITY.md)。
 
-基于 Paddock 网页控制台（MIT）：四窗格控制台在 `/`，OpenComma 在 `/dot`。
+基于 Paddock 网页控制台（MIT）。
+
+## 为什么叫逗号
+
+句号结束一句话，逗号让它继续。这个智能体也一样：它记得你停在哪里，并从那里接着做。*Comma*（逗号）与 *coma*（昏迷）只差一个字母，而多数助手在你关掉标签页后就陷入“昏迷”。它不会：你睡觉时，定时任务照常运行。
 
 ## OpenComma 与 OpenDots
 
@@ -36,7 +40,7 @@
 
 | 目录 | 内容 |
 |---|---|
-| `web/` | Next.js：OpenComma（`/dot`）、控制台、2FA 登录、聊天 WS 桥、集成入口 `/acp`、`/api/proactive` |
+| `web/` | Next.js：控制台（最多四个聊天、后台任务、浏览器、代理）、2FA 登录、聊天 WS 桥、集成入口 `/acp`、`/api/proactive` |
 | `harness/` | harness 镜像：Codex CLI、ACP 网关（`acp-bridge.mjs`）、ontoship 技能、导入器 |
 | `harness/importers/` | Bitrix24（`im` webhook）、Telegram 导出（JSON）、ChatGPT 导出（`conversations.json`） |
 | `proactive/` | 调度器：cron、ACP 客户端、内置任务（`builtin-jobs.json`）、通用指令（`preamble.md`） |
@@ -102,7 +106,7 @@ Do not print secrets in the chat. Report the URL, where the password is, and wha
 需要：
 - **虚拟机**：Ubuntu 24.04，1–2 人用 2 vCPU / 4 GB / 40 GB，Docker 及 compose 插件。
 - **gVisor**：安装 `runsc`，在 `/etc/docker/daemon.json` 中注册并加上 `"runtimeArgs": ["--network=host"]`（使用容器自身的网络命名空间；否则 gVisor 下 Docker 内部 DNS 无法解析，harness 连不上 `egress`），重启 Docker，并在 `.env` 中设置 `HARNESS_RUNTIME=runsc`。小规格虚拟机还需设置 `HARNESS_CPUS` 和 `HARNESS_MEM`。
-- **域名**：例如 `dot.example.com`，A 记录指向虚拟机 IP。主机上的 Caddy 或 Traefik 签发 TLS 并代理到 `127.0.0.1:8088`。在 `secrets/web.env` 中把同一地址设为 `PUBLIC_URL`，否则浏览器 WebSocket 会被拒绝（防 CSWSH）。
+- **域名**：例如 `comma.example.com`，A 记录指向虚拟机 IP。主机上的 Caddy 或 Traefik 签发 TLS 并代理到 `127.0.0.1:8088`。在 `secrets/web.env` 中把同一地址设为 `PUBLIC_URL`，否则浏览器 WebSocket 会被拒绝（防 CSWSH）。
 - **模型**：在界面中用 device code 登录 ChatGPT，或任何支持 Responses API 的 OpenAI 兼容服务。
 
 ```bash
@@ -114,7 +118,7 @@ EDGE_BIND=127.0.0.1 docker compose up -d --build
 docker compose exec web npm run create-user -- me@hub.local '<密码>'
 ```
 
-然后打开 `https://dot.example.com/dot`。
+然后打开 `https://comma.example.com`。
 
 更多：[docs/ops/deploy.md](docs/ops/deploy.md)（部署方式沿用 Paddock）。
 
@@ -183,7 +187,7 @@ ACP 由我们自己的网关（`harness/acp-bridge.mjs`）提供：对外讲 ACP
 
 ```bash
 npm i -g ./clients            # 或 npx opencomma-acp
-export OPENCOMMA_URL=wss://dot.example.com/acp
+export OPENCOMMA_URL=wss://comma.example.com/acp
 export OPENCOMMA_TOKEN=$(cat secrets/integrations/me.token)
 ```
 

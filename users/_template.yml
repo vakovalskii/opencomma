@@ -4,8 +4,8 @@ services:
     volumes:
       - proactive-__USER__:/proactive/__USER__:ro
     networks: [u-__USER__]     # экран браузера /browser/ пользователя
-  # Своя сеть пользователя: в ней его браузер (CDP и KasmVNC без своей авторизации), его харнесс, web и egress.
-  # Чужие харнессы сидят только в core и до этого браузера не достают.
+  # Своя сеть пользователя: его харнесс, фоновые задачи и браузер, плюс общие web и egress.
+  # В core агентов нет: контейнеры разных пользователей друг друга не видят даже по имени.
   egress:
     networks: [u-__USER__]
   harness-__USER__:
@@ -25,7 +25,7 @@ services:
       - workspace-__USER__:/workspace
       - ./secrets/tokens/__USER__.token:/run/secrets/ws-token:ro
       # __ADMIN_MOUNT__
-    networks: [core, u-__USER__]
+    networks: [u-__USER__]
     restart: unless-stopped
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -51,7 +51,7 @@ services:
       - proactive-__USER__:/data/proactive
       - workspace-__USER__:/workspace:ro
       - ./secrets/tokens/__USER__.token:/run/secrets/tokens/__USER__.token:ro
-    networks: [core]
+    networks: [u-__USER__]
     restart: unless-stopped
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

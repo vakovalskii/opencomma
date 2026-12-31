@@ -1,3 +1,4 @@
+import { CommaLogo } from "./logo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { dayGroup } from "@/lib/format";
 import { getLang, setLang, t } from "@/lib/i18n";
@@ -49,9 +50,7 @@ export function Sidebar({ threads, current, openIds, running, email, connected, 
         className={`${open ? "flex" : "hidden"} fixed inset-y-0 left-0 z-20 w-72 flex-col border-r border-[var(--border)] bg-[var(--sidebar)] md:static ${collapsed ? "md:hidden" : "md:flex"}`}
       >
         <div className="flex items-center gap-2 px-4 pb-2 pt-4">
-          <span className="grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] font-mono text-sm font-bold text-black">
-            {">_"}
-          </span>
+          <CommaLogo size={28} />
           <span className="font-semibold tracking-tight">OpenComma</span>
         </div>
 

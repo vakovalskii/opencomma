@@ -1,7 +1,7 @@
 #!/bin/bash
 # Добавляет пользователя: свой контейнер харнесса harness-<name>, свои тома (история, workspace), свой ws-токен.
 # --admin: ещё и монтирует исходники морды (./web) в /workspace/paddock-web, чтобы агент мог её править и выкатывать.
-# После: docker compose up -d harness-<name>, затем вход в ChatGPT из морды: Настройки → Аккаунт ChatGPT → «Получить код»
+# После: docker compose up -d (web и egress должны войти в сеть нового пользователя), затем вход в ChatGPT из морды: Настройки → Аккаунт ChatGPT → «Получить код»
 # (или по-старому: docker compose exec -it harness-<name> codex login --device-auth)
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -20,6 +20,7 @@ sed -e "s/__USER__/$U/g" -e "s|      # __ADMIN_MOUNT__|$mount|" users/_template.
 
 files="docker-compose.yml"
 for f in users/*.yml; do [ "$(basename "$f")" = _template.yml ] || files="$files:$f"; done
+[ -f docker-compose.override.yml ] && files="$files:docker-compose.override.yml"
 { grep -v '^COMPOSE_FILE=' .env 2>/dev/null || true; echo "COMPOSE_FILE=$files"; } > .env.tmp && mv .env.tmp .env
 
 echo "added $U; compose files: $files"

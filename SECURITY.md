@@ -23,7 +23,7 @@
 | IDE access | `/acp` takes a per-user integration token (`secrets/integrations/<user>.token`) |
 | agent container | gVisor (`runsc`), uid 1000, `cap_drop: ALL`, `no-new-privileges`, CPU, memory and pids limits, no Docker socket, only its own token mounted |
 | network | harnesses live on an `internal` network with no route out; the only exit is `egress` (gost), which refuses LAN, host and cloud metadata (`169.254.169.254`) |
-| per-user network | each user's browser sits on their own network `u-<user>` with their harness, web and egress only; other users' agents cannot reach its CDP or screen |
+| per-user network | each user's harness, background jobs and browser sit only on their own internal network `u-<user>`, shared with nobody but web and egress; agents of different users cannot even resolve each other |
 | browser container | `cap_drop: ALL` plus the four capabilities s6 needs, pids limit; web strips cookies, `Authorization` and `X-Forwarded-*` before proxying to it |
 | model traffic vs browsing | two exits: models via `:8080`, the browser via `:8081` (home or residential IP), so a browser ban does not touch the model and the other way round |
 | secrets | `secrets/` is `chmod 700`, outside git; the agent never sees web secrets, other users' tokens or the gost API password |

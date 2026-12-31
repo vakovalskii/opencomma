@@ -12,7 +12,11 @@
 
 Architecture on one page: [docs/architecture.html](docs/architecture.html). Security model and audit: [SECURITY.md](SECURITY.md).
 
-Built on the Paddock web cockpit (MIT): the four-chat cockpit is at `/`, OpenComma is at `/dot`.
+Built on the Paddock web cockpit (MIT).
+
+## Why a comma
+
+A dot ends the sentence. A comma keeps it going, and so does the agent: it remembers where you stopped and picks up from there. *Comma* is also one letter away from *coma*, the state most assistants fall into when you close the tab. This one stays awake: scheduled jobs run while you sleep.
 
 ## OpenComma vs OpenDots
 
@@ -36,7 +40,7 @@ Full comparison and what we borrow from it: [docs/reference/opendots-comparison.
 
 | folder | what |
 |---|---|
-| `web/` | Next.js: OpenComma (`/dot`), the cockpit, 2FA login, the chat WS bridge, the `/acp` endpoint for integrations, `/api/proactive` |
+| `web/` | Next.js: the cockpit (up to four chats, background jobs, browser, proxies), 2FA login, the chat WS bridge, the `/acp` endpoint for integrations, `/api/proactive` |
 | `harness/` | harness image: Codex CLI, the ACP gateway (`acp-bridge.mjs`), ontoship skills, importers |
 | `harness/importers/` | Bitrix24 (`im` webhook), Telegram export (JSON), ChatGPT export (`conversations.json`) |
 | `proactive/` | scheduler: cron, ACP client, built-in jobs (`builtin-jobs.json`), shared instructions (`preamble.md`) |
@@ -114,7 +118,7 @@ Sizing is in "Scaling" below.
 You need:
 - **A VM**: Ubuntu 24.04, 2 vCPU / 4 GB / 40 GB for one or two people, Docker with the compose plugin.
 - **gVisor**: install `runsc`, register it in `/etc/docker/daemon.json` with `"runtimeArgs": ["--network=host"]` (the container's own network namespace: without it Docker's internal DNS does not resolve under gVisor and the harness cannot reach `egress`), restart Docker and set `HARNESS_RUNTIME=runsc` in `.env`. On a small VM also set `HARNESS_CPUS` and `HARNESS_MEM`.
-- **A domain**: e.g. `dot.example.com`, an A record pointing at the VM. Caddy or Traefik on the host issues TLS and proxies to `127.0.0.1:8088`. Set the same address as `PUBLIC_URL` in `secrets/web.env`, or the browser WebSocket is refused (CSWSH protection).
+- **A domain**: e.g. `comma.example.com`, an A record pointing at the VM. Caddy or Traefik on the host issues TLS and proxies to `127.0.0.1:8088`. Set the same address as `PUBLIC_URL` in `secrets/web.env`, or the browser WebSocket is refused (CSWSH protection).
 - **A model**: ChatGPT sign-in via device code from the UI, or any OpenAI-compatible provider with the Responses API.
 
 ```bash
@@ -126,7 +130,7 @@ EDGE_BIND=127.0.0.1 docker compose up -d --build
 docker compose exec web npm run create-user -- me@hub.local '<password>'
 ```
 
-Then open `https://dot.example.com/dot`.
+Then open `https://comma.example.com`.
 
 More: [docs/ops/deploy.md](docs/ops/deploy.md) (deployment inherited from Paddock).
 
@@ -195,7 +199,7 @@ ACP is served by our own gateway (`harness/acp-bridge.mjs`): it speaks ACP outsi
 
 ```bash
 npm i -g ./clients            # or npx opencomma-acp
-export OPENCOMMA_URL=wss://dot.example.com/acp
+export OPENCOMMA_URL=wss://comma.example.com/acp
 export OPENCOMMA_TOKEN=$(cat secrets/integrations/me.token)
 ```
 

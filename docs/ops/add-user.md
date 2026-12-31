@@ -12,6 +12,6 @@ links:
 # New user
 
 1. `./add-user.sh <name>` (or with `--admin`, so their agent can edit the web UI). The script creates `users/<name>.yml` and a token, and appends the compose file to `.env`.
-2. `docker compose up -d harness-<name>` to start the harness container.
+2. `docker compose up -d` starts their containers and attaches `web` and `egress` to the new private network `u-<name>`. Agents of different users share no network and no volumes.
 3. `docker compose exec -w /build/current web npm run create-user -- <name>@hub.local '<password>'` — the part before `@` links the web UI user to their container.
 4. The user logs in and, in Settings, connects ChatGPT (device code) or an API key.
