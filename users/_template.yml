@@ -49,6 +49,7 @@ services:
         required: false
     volumes:
       - proactive-__USER__:/data/proactive
+      - workspace-__USER__:/workspace:ro
       - ./secrets/tokens/__USER__.token:/run/secrets/tokens/__USER__.token:ro
     networks: [core]
     restart: unless-stopped

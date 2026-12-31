@@ -30,6 +30,20 @@ mkdirSync(join(DATA, "runs"), { recursive: true });
 if (!existsSync(jobsFile)) writeFileSync(jobsFile, readFileSync(join(here, "builtin-jobs.json")));
 const load = () => JSON.parse(readFileSync(jobsFile, "utf8"));
 const save = (j) => writeFileSync(jobsFile, JSON.stringify(j, null, 2));
+
+// Задачи, которые агент ставит себе сам: /workspace/.opencomma/schedule.json (агент пишет, демон читает, ro).
+// [{ "id": "avito-watch", "cron": "0 9,21 * * *", "prompt": "...", "notify": false }]
+// Ограничения: до 10 задач, минута — одно число (не чаще раза в час), prompt до 4000 символов.
+const AGENT_SCHEDULE = process.env.AGENT_SCHEDULE ?? "/workspace/.opencomma/schedule.json";
+export function agentJobs() {
+  let raw;
+  try { raw = JSON.parse(readFileSync(AGENT_SCHEDULE, "utf8")); } catch { return []; }
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((j) => j && /^[\w-]{1,48}$/.test(j.id ?? "") && typeof j.prompt === "string" && j.prompt.length <= 4000
+      && typeof j.cron === "string" && j.cron.trim().split(/\s+/).length === 5 && /^\d{1,2}$/.test(j.cron.trim().split(/\s+/)[0]))
+    .slice(0, 10)
+    .map((j) => ({ id: `agent-${j.id}`, cron: j.cron, prompt: j.prompt, notify: !!j.notify, enabled: j.enabled !== false, agent: true }));
+}
 // Встроенные задачи обновляются с образом: текст, расписание по умолчанию и notify берём из builtin-jobs.json,
 // включённость и история запусков остаются пользовательскими. Свои задачи пользователя не трогаем.
 {
@@ -119,6 +133,7 @@ async function runJob(job) {
   const jobs = load();
   const j = jobs.find((x) => x.id === job.id);
   if (j) { j.last = { at: started.toISOString(), ok: out.ok, file }; save(jobs); }
+  else if (job.agent) { const f = join(DATA, "agent-last.json"); let m = {}; try { m = JSON.parse(readFileSync(f, "utf8")); } catch {} m[job.id] = { at: started.toISOString(), ok: out.ok, file }; writeFileSync(f, JSON.stringify(m, null, 2)); }
   // В мессенджер — задачи с notify: true (утренняя сводка, наблюдения) и любые ошибки.
   if (channels().length && (job.notify || !out.ok))
     await notify(`OpenComma · ${job.id}${out.ok ? "" : " · ошибка"}`, out.text.trim() || "(пусто)").catch(() => {});
@@ -135,7 +150,7 @@ if (cmd === "daemon") {
     const minute = Math.floor(now.getTime() / 60_000);
     if (minute === lastMinute) return;
     lastMinute = minute;
-    for (const job of load()) {
+    for (const job of [...load(), ...agentJobs()]) {
       if (!job.enabled || running.has(job.id) || !cronMatch(job.cron, now)) continue;
       running.add(job.id);
       runJob(job).finally(() => running.delete(job.id));

@@ -14,12 +14,15 @@ export async function GET(req: Request) {
   if (!existsSync(join(root, "jobs.json"))) return Response.json({ jobs: [], runs: [] });
   const jobs = JSON.parse(readFileSync(join(root, "jobs.json"), "utf8"));
   const runs: { job: string; at: string; text: string }[] = [];
-  for (const j of jobs) {
-    if (!/^[\w-]{1,64}$/.test(String(j.id))) continue;
-    const dir = join(root, "runs", j.id);
+  // Задачи, которые агент поставил себе сам (agent-*), видны по каталогам запусков.
+  const ids = new Set<string>(jobs.map((j: any) => String(j.id)));
+  if (existsSync(join(root, "runs"))) for (const d of readdirSync(join(root, "runs"))) if (d.startsWith("agent-")) ids.add(d);
+  for (const id of ids) {
+    if (!/^[\w-]{1,64}$/.test(id)) continue;
+    const dir = join(root, "runs", id);
     if (!existsSync(dir)) continue;
     for (const f of readdirSync(dir).sort().slice(-5))
-      runs.push({ job: j.id, at: f.replace(".md", ""), text: readFileSync(join(dir, f), "utf8").slice(0, 4000) });
+      runs.push({ job: id, at: f.replace(".md", ""), text: readFileSync(join(dir, f), "utf8").slice(0, 4000) });
   }
   runs.sort((a, b) => (a.at < b.at ? -1 : 1));
   return Response.json({ jobs, runs: runs.slice(-30) });
