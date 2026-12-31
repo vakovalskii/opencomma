@@ -10,3 +10,8 @@ web/*.tsbuildinfo
 web/.deploy-*
 .DS_Store
 clients/node_modules/
+.env.bak*
+*.bak
+*.bak-*
+docker-compose.override.yml
+.playwright-mcp/
