@@ -19,6 +19,7 @@ services:
       HTTPS_PROXY: http://egress:8080
       HTTP_PROXY: http://egress:8080
       NO_PROXY: localhost,127.0.0.1,browser-__USER__
+      CDP_URL: http://browser-__USER__:9223   # браузер пользователя (живые сессии)
     volumes:
       - harness-home-__USER__:/home/codex/.codex
       - workspace-__USER__:/workspace
