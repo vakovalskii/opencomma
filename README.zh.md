@@ -10,7 +10,7 @@
 - **ACP 是通用集成层。** 同一个智能体、同一份记忆，可通过 `opencomma-acp` 接入 bb、Zed、JetBrains 和 Orca。
 - **隔离。** 每个用户一个 gVisor 容器，没有直接的互联网访问（唯一出口是 egress 代理），登录需要密码和 2FA。
 
-一页看懂架构：[docs/architecture.html](docs/architecture.html)（俄文）。
+一页看懂架构：[docs/architecture.html](docs/architecture.html)。安全模型与审计：[SECURITY.md](SECURITY.md)。
 
 基于 Paddock 网页控制台（MIT）：四窗格控制台在 `/`，OpenComma 在 `/dot`。
 

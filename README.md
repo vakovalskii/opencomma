@@ -10,7 +10,7 @@
 - **ACP is the universal integration layer.** The same agent, with the same memory, plugs into bb, Zed, JetBrains and Orca through `opencomma-acp`.
 - **Isolation.** A container per user under gVisor, no direct internet (the only way out is the egress proxy), login with password and 2FA.
 
-Architecture on one page: [docs/architecture.html](docs/architecture.html).
+Architecture on one page: [docs/architecture.html](docs/architecture.html). Security model and audit: [SECURITY.md](SECURITY.md).
 
 Built on the Paddock web cockpit (MIT): the four-chat cockpit is at `/`, OpenComma is at `/dot`.
 

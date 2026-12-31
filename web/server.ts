@@ -171,4 +171,4 @@ server.on("upgrade", async (req, socket, head) => {
   });
 });
 
-server.listen(port, () => console.log(`paddock web on :${port} (${dev ? "dev" : "prod"})`));
+server.listen(port, () => console.log(`opencomma web on :${port} (${dev ? "dev" : "prod"})`));

@@ -10,7 +10,7 @@
 - **Универсальный слой интеграции — ACP.** Тот же агент с той же памятью подключается к bb, Zed, JetBrains и Orca через `opencomma-acp`.
 - **Изоляция.** Отдельный контейнер на пользователя под gVisor, без прямого интернета (выход только через egress-прокси), вход по паролю и 2FA.
 
-Архитектура одной страницей: [docs/architecture.html](docs/architecture.html).
+Архитектура одной страницей: [docs/architecture.html](docs/architecture.html). Безопасность и аудит: [SECURITY.md](SECURITY.md).
 
 Основа — веб-кокпит Paddock (MIT): кокпит на 4 чата лежит на `/`, OpenComma — на `/dot`.
 
