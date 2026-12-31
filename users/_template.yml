@@ -58,7 +58,7 @@ services:
 
   # Живая сессия Telegram/Bitrix в браузере: docker compose --profile browser up -d browser-__USER__.
   # Вход — один раз через экран браузера в морде: https://<домен>/browser/ (раздел «Браузер» в интерфейсе).
-  # Профиль остаётся в томе; агент читает вкладки через CDP (browser-__USER__:9222) из харнесса.
+  # Профиль остаётся в томе; агент читает вкладки через CDP (browser-__USER__:9223, пересыльщик browser/cdp-forward.py) из харнесса.
   browser-__USER__:
     image: lscr.io/linuxserver/chromium:latest
     profiles: [browser]
@@ -67,9 +67,12 @@ services:
       PGID: "1000"
       SUBFOLDER: /browser/     # экран браузера открывается в морде: https://<домен>/browser/ (под логином)
       TZ: Europe/Moscow
-      CHROME_CLI: --remote-debugging-address=0.0.0.0 --remote-debugging-port=9222 --proxy-server=http://${BROWSER_PROXY:-egress:8080}
+      CHROME_CLI: --remote-debugging-port=9222 --proxy-server=http://${BROWSER_PROXY:-egress:8080}
+      CDP_PUBLIC: browser-__USER__:9223   # агент подключается к CDP по http://browser-__USER__:9223
     volumes:
       - browser-__USER__:/config
+      - ./browser/cdp-forward.py:/opt/cdp-forward.py:ro
+      - ./browser/services.d:/custom-services.d:ro
     networks: [u-__USER__]
     shm_size: 1g
     mem_limit: 2g

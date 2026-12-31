@@ -1,0 +1,2 @@
+#!/usr/bin/with-contenv bash
+exec /lsiopy/bin/python3 /opt/cdp-forward.py
