@@ -158,7 +158,7 @@ if (cmd === "daemon") {
   }, 10_000);
   console.log(`[proactive] daemon for ${USER} -> ${ACP_URL}`);
 } else if (cmd === "list") {
-  for (const j of load()) console.log(`${j.enabled ? "on " : "off"} ${j.id.padEnd(16)} ${j.cron.padEnd(14)} ${j.last ? `${j.last.at} ${j.last.ok ? "ok" : "ERR"}` : "-"}`);
+  for (const j of [...load(), ...agentJobs()]) console.log(`${j.enabled ? "on " : "off"} ${j.id.padEnd(16)} ${j.cron.padEnd(14)} ${j.last ? `${j.last.at} ${j.last.ok ? "ok" : "ERR"}` : "-"}`);
 } else if (cmd === "add") {
   const [id, cron, prompt] = args;
   const jobs = load().filter((j) => j.id !== id);
