@@ -308,12 +308,7 @@ export default function DotPage() {
             </section>
           </div>
         )}
-        {section === "space" && (
-          <div className="mx-auto max-w-3xl w-full px-6 py-8 text-white/80">
-            <h1 className="text-xl font-semibold mb-4">Пространство</h1>
-            <p>Всё, что OpenComma знает о вас: онтология в <code>/workspace/me</code> (markdown + git, формат ontoship). Люди, проекты, предпочтения, привычки, цели, дни и предложения в inbox. Граф собирает ночная задача <code>curate</code>.</p>
-          </div>
-        )}
+        {section === "space" && <Space client={client} />}
         {section === "connectors" && (
           <div className="mx-auto max-w-3xl w-full px-6 py-8 text-white/80 flex flex-col gap-3">
             <h1 className="text-xl font-semibold">Подключения</h1>
@@ -359,6 +354,36 @@ function Card({ m }: { m: Msg }) {
     <div className={bubble}>
       {m.role === "background" && <div className="mb-1 text-xs text-white/40">в фоне · {m.job}</div>}
       {m.text}
+    </div>
+  );
+}
+
+// Пространство: граф знаний о пользователе (ontoship / gitmark map) из /workspace/me, собирается по кнопке
+// и каждую ночь задачей curate. HTML самодостаточный, показываем в песочнице iframe.
+function Space({ client }: { client: React.MutableRefObject<CodexClient | null> }) {
+  const MAP = "/workspace/me/docs/docs-map.html";
+  const [html, setHtml] = useState<string | null>(null);
+  const [state, setState] = useState("");
+  const load = async () => {
+    const r = await client.current?.request("fs/readFile", { path: MAP }).catch(() => null);
+    if (r?.dataBase64) setHtml(new TextDecoder().decode(Uint8Array.from(atob(r.dataBase64), (ch) => ch.charCodeAt(0))));
+    else setState("Граф ещё не собран — нажмите «Собрать».");
+  };
+  const build = async () => {
+    setState("собираю…");
+    const r = await client.current?.request("command/exec", { command: ["sh", "-lc", "ontoship init >/dev/null 2>&1; ontoship map -o " + MAP], cwd: "/workspace/me" }).catch((e: Error) => ({ error: e.message }));
+    setState(r && "error" in r ? `ошибка: ${r.error}` : "");
+    await load();
+  };
+  useEffect(() => { const t = setTimeout(load, 500); return () => clearTimeout(t); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="flex-1 flex flex-col min-h-0">
+      <div className="flex items-center gap-3 px-6 py-3 text-sm text-white/60 border-b border-white/5">
+        <span>Что OpenComma знает о вас: люди, проекты, предпочтения, цели, дни и лента фактов — markdown + git в <code>/workspace/me</code> (формат ontoship).</span>
+        <span className="ml-auto text-white/40">{state}</span>
+        <button onClick={build} className="shrink-0 rounded-full bg-white/10 px-3 py-1 hover:bg-white/20">Собрать</button>
+      </div>
+      {html ? <iframe srcDoc={html} sandbox="allow-scripts" className="flex-1 w-full border-0 bg-white" /> : <div className="p-6 text-white/40">{state || "загружаю…"}</div>}
     </div>
   );
 }

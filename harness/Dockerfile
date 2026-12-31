@@ -15,6 +15,11 @@ RUN apt-get update \
 
 COPY acp-bridge.mjs /opt/acp/acp-bridge.mjs
 COPY skills /opt/acp/skills
+# OntoShip (MIT, github.com/vakovalskii/ontoship @ 4de82b8): gitmark и kb-curate вендорены, CLI ontoship поверх них.
+RUN chmod +x /opt/acp/skills/ontoship/ontoship.py /opt/acp/skills/kb-search/gitmark.py \
+ && ln -s /opt/acp/skills/ontoship/ontoship.py /usr/local/bin/ontoship \
+ && ln -s /opt/acp/skills/kb-search/gitmark.py /usr/local/bin/gitmark
+ENV ONTOSHIP_ROOT=/workspace/me
 COPY importers /opt/opencomma/importers
 COPY config.toml opencomma.rules AGENTS.md /opt/codex/
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh

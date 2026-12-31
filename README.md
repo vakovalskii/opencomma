@@ -30,7 +30,7 @@ Built on the Paddock web cockpit (MIT): the four-chat cockpit is at `/`, OpenCom
 | Users | many, 2FA | single owner |
 | Voice, pages | no | calls, Spaces with a page editor |
 
-Full comparison and what we borrow from it: [docs/reference/opendots-comparison.md](docs/reference/opendots-comparison.md).
+Full comparison and what we borrow from it: [docs/reference/opendots-comparison.md](docs/reference/opendots-comparison.md). Against Hermes Agent, OpenAI Dots, OpenClaw, Manus, OpenHands and Agent Zero: [docs/reference/vm-agents-comparison.md](docs/reference/vm-agents-comparison.md).
 
 ## What's inside
 
@@ -44,6 +44,18 @@ Full comparison and what we borrow from it: [docs/reference/opendots-comparison.
 | `users/_template.yml` | per-user services: `harness-*`, `proactive-*`, optionally `browser-*` |
 | `edge/`, `docker-compose.yml` | nginx entry point, web, egress (gost) |
 | `docs/` | knowledge base in the ontoship format |
+
+## Ontology
+
+The memory about you lives in `/workspace/me` as markdown + git in the [ontoship](https://github.com/vakovalskii/ontoship) format. The harness ships one command, `ontoship` (`harness/skills/ontoship/ontoship.py`), on top of the vendored gitmark engine and `kb-curate` rules (MIT, pinned to ontoship `4de82b8`, see `harness/skills/ONTOSHIP-LICENSE`):
+
+- **days**: `days/YYYY-MM-DD.md`, one file per day, prose (`ontoship note`, `ontoship day`, `ontoship days`);
+- **fact feed**: `ribbon/<thread>.md`, horizontal threads through time (a project, a topic, a person), one sentence per fact (`ontoship fact --thread`, `ontoship ribbon`, `ontoship feed --days 7`);
+- **nodes**: `people/`, `projects/`, `prefs/`, `habits/`, `goals/`, `inbox/` with typed frontmatter (`node_type`, `links`, `stale_after`);
+- **search and checks**: `ontoship recall` (feed + ranked FTS5 search), `search`, `query` over frontmatter, `lint` (invariants I1–I12), `secrets`, `health`;
+- **derived**: `index` (`.gitmark/index.db`) and `map` (HTML graph `docs/docs-map.html`), rebuilt, never committed.
+
+`observe` writes facts to the feed and a paragraph to the day, `curate` merges duplicates and rebuilds the index and graph, `morning` reads the week's feed. Set `ONTOSHIP_ROOT` to point the command at another folder.
 
 ## Built-in background jobs
 

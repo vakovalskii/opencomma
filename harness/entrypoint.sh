@@ -6,7 +6,10 @@ mkdir -p "$CODEX_HOME/rules" "$CODEX_HOME/skills"
 cp /opt/codex/opencomma.rules "$CODEX_HOME/rules/opencomma.rules"
 # Кто агент и где он: глобальные инструкции Codex, обновляются каждый старт.
 cp /opt/codex/AGENTS.md "$CODEX_HOME/AGENTS.md"
-cp -rn /opt/acp/skills/kb-* "$CODEX_HOME/skills/" 2>/dev/null || true
+# Скиллы памяти (ontoship, kb-search, kb-curate) обновляются с образом каждый старт.
+for s in /opt/acp/skills/kb-* /opt/acp/skills/ontoship; do
+  mkdir -p "$CODEX_HOME/skills/${s##*/}" && cp -r "$s/." "$CODEX_HOME/skills/${s##*/}/"
+done
 # ACP-мост (проактивные задачи и IDE) рядом с app-server (веб-чат). Ядро Codex CLI не меняем.
 node /opt/acp/acp-bridge.mjs &
 exec codex app-server --listen ws://0.0.0.0:4500 --ws-auth capability-token --ws-token-file /run/secrets/ws-token

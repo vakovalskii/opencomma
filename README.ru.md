@@ -30,7 +30,7 @@
 | Пользователи | несколько, 2FA | один владелец |
 | Голос, страницы | нет | звонки, Spaces с редактором страниц |
 
-Полное сравнение и что берём у них: [docs/reference/opendots-comparison.ru.md](docs/reference/opendots-comparison.ru.md).
+Полное сравнение и что берём у них: [docs/reference/opendots-comparison.ru.md](docs/reference/opendots-comparison.ru.md). С Hermes Agent, OpenAI Dots, OpenClaw, Manus, OpenHands и Agent Zero: [docs/reference/vm-agents-comparison.ru.md](docs/reference/vm-agents-comparison.ru.md).
 
 ## Что внутри
 

@@ -30,7 +30,7 @@
 | 用户 | 多用户，2FA | 单一所有者 |
 | 语音、页面 | 无 | 通话、带页面编辑器的 Spaces |
 
-完整对比及可借鉴之处：[docs/reference/opendots-comparison.md](docs/reference/opendots-comparison.md)（英文）。
+完整对比及可借鉴之处：[docs/reference/opendots-comparison.md](docs/reference/opendots-comparison.md)（英文）。与 Hermes Agent、OpenAI Dots、OpenClaw、Manus、OpenHands、Agent Zero 的对比：[docs/reference/vm-agents-comparison.md](docs/reference/vm-agents-comparison.md)（英文）。
 
 ## 目录结构
 

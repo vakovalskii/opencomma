@@ -3,7 +3,7 @@
     "id": "bootstrap",
     "cron": "0 * * * *",
     "enabled": true,
-    "prompt": "Если /workspace/me ещё нет — создай: git init, AGENTS.md, CLAUDE.md с @AGENTS.md, папки онтологии с README-индексами. Если есть — проверь lint и почини. Ничего не выдумывай про пользователя."
+    "prompt": "Если /workspace/me ещё нет — ontoship init, затем папки онтологии (people, projects, prefs, habits, goals, inbox) с README-индексами и ссылками из AGENTS.md. Если есть — ontoship lint и почини замечания. Ничего не выдумывай про пользователя."
   },
   {
     "id": "sources",
@@ -15,20 +15,20 @@
     "id": "observe",
     "cron": "*/30 * * * *",
     "enabled": true,
-    "prompt": "Пройди по тому, что изменилось за последние 30 минут: история чатов в ~/.codex/sessions, git log и изменённые файлы в /workspace (кроме /workspace/me). Вынеси в онтологию только устойчивые факты о пользователе: люди, проекты, предпочтения, привычки, цели, решения. Запиши короткую сводку в days/<сегодня>.md.",
+    "prompt": "Пройди по тому, что изменилось за последние 30 минут: история чатов в ~/.codex/sessions, git log и изменённые файлы в /workspace (кроме /workspace/me). Устойчивое — решения, договорённости, цифры, состояния проектов, смерженное и выкаченное — по одной фразе в ленту: ontoship fact --thread <линия> (сначала ontoship ribbon, бери существующую линию). Новые люди, проекты, предпочтения, привычки, цели — узлами онтологии. Что произошло — коротким абзацем прозой в день: ontoship note --stdin.",
     "notify": true
   },
   {
     "id": "morning",
     "cron": "0 9 * * 1-5",
     "enabled": true,
-    "prompt": "Утренний бриф: по онтологии (goals, projects, days за неделю, открытые proposals) выбери 1–3 вещи, которые сегодня стоит сделать или напомнить. Каждую — отдельным proposal в inbox. Старые закрытые proposals помечай status: done.",
+    "prompt": "Утренний бриф: прочитай ленту за неделю (ontoship feed --days 7), последние дни (ontoship days, ontoship day), goals, projects и открытые proposals (ontoship query node_type=proposal status=open). Выбери 1–3 вещи, которые сегодня стоит сделать или напомнить, каждую — отдельным proposal в inbox со ссылкой на факт или день. Старые закрытые proposals помечай status: done.",
     "notify": true
   },
   {
     "id": "curate",
     "cron": "30 3 * * *",
     "enabled": true,
-    "prompt": "Ночная уборка онтологии: слей дубли, обнови description, проверь stale_after, пересобери индексы (gitmark.py toc --write) и граф (gitmark.py map). Сводку — в days/<сегодня>.md."
+    "prompt": "Ночная уборка онтологии: слей дубли узлов и синонимичные линии ленты (факты перенеси, файл-синоним убери из индекса), обнови description, проверь stale_after (ontoship query stale=true), затем ontoship toc --write, ontoship lint, ontoship secrets, ontoship index и граф ontoship map. Сводку — ontoship note в сегодняшний день. Если у вчерашнего дня в days/ нет картинки, сгенерируй встроенным генератором образ дня (по его фактам, без лиц и личных данных), скопируй файл из ~/.codex/generated_images в days/<дата>.png и сошлись на него в файле дня."
   }
 ]
