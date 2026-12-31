@@ -64,7 +64,7 @@ export default function DotPage() {
   const user = session.data?.user as { email?: string; twoFactorEnabled?: boolean } | undefined;
   const [later, setLater] = useState(true);
   useEffect(() => setLater(Number(localStorage.getItem("opencomma.2fa.later") ?? 0) > Date.now()), []);
-  const ask2fa = !!user && !user.twoFactorEnabled && !later;
+  const ask2fa = false; // 2FA включается в настройках, окном не навязываем
   const [busy, setBusy] = useState(false);
   const [sel, setSel] = useState<{ model: string; effort: string | null } | null>(null);
   const client = useRef<CodexClient | null>(null);
@@ -209,7 +209,7 @@ export default function DotPage() {
     setRec(r);
   };
 
-  const feed = [...msgs.map((m, i) => ({ ...m, at: m.at || i })), ...bg].sort((a, b) => a.at - b.at);
+  const feed = [...msgs.map((m, i) => ({ ...m, at: m.at || i })), ...bg.filter((b: any) => b.job === "morning")].sort((a, b) => a.at - b.at);
   const nav: [Section, string][] = [["dot", "Чат"], ["space", "Пространство"], ["connectors", "Подключения"], ["jobs", "Фоновые задачи"], ["browser", "Браузер"], ["proxy", "Прокси"]];
 
   return (

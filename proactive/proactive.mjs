@@ -38,7 +38,7 @@ const save = (j) => writeFileSync(jobsFile, JSON.stringify(j, null, 2));
   for (const b of builtin) {
     const j = jobs.find((x) => x.id === b.id);
     if (!j) jobs.push(b);
-    else Object.assign(j, { prompt: b.prompt, notify: b.notify, builtin: true });
+    else Object.assign(j, { prompt: b.prompt, notify: b.notify, cron: b.cron, builtin: true });
   }
   save(jobs);
 }

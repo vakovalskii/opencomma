@@ -1,19 +1,19 @@
 [
   {
     "id": "bootstrap",
-    "cron": "0 * * * *",
+    "cron": "15 4 * * *",
     "enabled": true,
     "prompt": "Если /workspace/me ещё нет — ontoship init, затем папки онтологии (people, projects, prefs, habits, goals, inbox) с README-индексами и ссылками из AGENTS.md. Если есть — ontoship lint и почини замечания. Ничего не выдумывай про пользователя."
   },
   {
     "id": "sources",
-    "cron": "*/15 * * * *",
+    "cron": "0 8,20 * * *",
     "enabled": true,
     "prompt": "Подтяни источники: если задан BITRIX24_WEBHOOK — node /opt/opencomma/importers/bitrix24.mjs. Новые файлы в /workspace/inbox/chatgpt/*.json и /workspace/inbox/telegram/*.json прогони через chatgpt-export.mjs и telegram-export.mjs, обработанные перенеси в /workspace/inbox/done/. Если поднят браузер (CDP на $CDP_URL) и в нём открыт web.telegram.org — прочитай непрочитанные диалоги и сохрани в /workspace/sources/telegram-live/. Ничего не отправляй от имени пользователя."
   },
   {
     "id": "observe",
-    "cron": "*/30 * * * *",
+    "cron": "0 10,14,18,22 * * *",
     "enabled": true,
     "prompt": "Пройди по тому, что изменилось за последние 30 минут: история чатов в ~/.codex/sessions, git log и изменённые файлы в /workspace (кроме /workspace/me). Устойчивое — решения, договорённости, цифры, состояния проектов, смерженное и выкаченное — по одной фразе в ленту: ontoship fact --thread <линия> (сначала ontoship ribbon, бери существующую линию). Новые люди, проекты, предпочтения, привычки, цели — узлами онтологии. Что произошло — коротким абзацем прозой в день: ontoship note --stdin.",
     "notify": true
