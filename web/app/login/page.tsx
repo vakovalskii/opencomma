@@ -13,7 +13,7 @@ export default function Login() {
   const [remember, setRemember] = useState(false);
   // Язык известен только в браузере — рисуем форму после монтирования, иначе разметка разойдётся с серверной.
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => { setMounted(true); }, []);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

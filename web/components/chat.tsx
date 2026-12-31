@@ -15,6 +15,7 @@ import type { Model, Selection } from "./model-picker";
 import { CWD, Pane, type PaneCommand, type PaneHandle, type PaneState } from "./pane";
 import { Settings, type LoginEvent } from "./settings";
 import { Sidebar, type ThreadInfo } from "./sidebar";
+import { SectionView, type Section } from "./sections";
 import type { RateLimits } from "./status-bar";
 
 const PANES = 4;
@@ -25,7 +26,7 @@ const emptyState: PaneState = { threadId: null, running: false, waiting: false, 
 // рисуем рабочую область только в браузере, иначе React ругается на расхождение разметки (#418).
 export function Chat({ email }: { email: string }) {
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => { setMounted(true); }, []);
   return mounted ? <Workspace email={email} /> : <div className="h-dvh bg-[var(--bg)]" />;
 }
 
@@ -47,6 +48,7 @@ function Workspace({ email }: { email: string }) {
   const [limits, setLimits] = useState<RateLimits | null>(null);
   const [account, setAccount] = useState<AccountInfo | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [section, setSection] = useState<Section | null>(null);
   const [loginEvent, setLoginEvent] = useState<LoginEvent | null>(null);
   const [filesOpen, setFilesOpen] = useState(false);
   const [sideTab, setSideTab] = useState<SideTab>(() => store.get<SideTab>("paddock.sideTab", "files"));
@@ -420,6 +422,8 @@ function Workspace({ email }: { email: string }) {
         onClose={() => setSidebar(false)}
         onLogout={logout}
         onSettings={() => { setSidebar(false); setSettingsOpen(true); }}
+        section={section}
+        onSection={(s) => { setSection(s); if (s) setSidebar(false); }}
       />
 
       <main className="relative flex min-w-0 flex-1 flex-col">
@@ -468,7 +472,8 @@ function Workspace({ email }: { email: string }) {
           </button>
         </div>
 
-        <div ref={gridRef} className="relative grid min-h-0 flex-1" style={gridStyle}>
+        {section && <SectionView section={section} request={request} />}
+        <div ref={gridRef} className={`relative ${section ? "hidden" : "grid"} min-h-0 flex-1`} style={gridStyle}>
           {layout !== 1 && (
             <div onPointerDown={startResize("col")} onDoubleClick={() => setCol(0.5)} data-splitter="col" title={t("Drag to resize width; double-click to split evenly")}
               className="relative z-10 cursor-col-resize bg-[var(--border)]/60 hover:bg-[var(--accent)]/60" style={{ gridColumn: 2, gridRow: "1 / -1" }} />

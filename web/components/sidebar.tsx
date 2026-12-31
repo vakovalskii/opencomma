@@ -3,10 +3,11 @@ import { dayGroup } from "@/lib/format";
 import { getLang, setLang, t } from "@/lib/i18n";
 import { AccountCard, type AccountInfo } from "./account";
 import { Icon } from "./icons";
+import { SectionNav, type Section } from "./sections";
 
 export type ThreadInfo = { id: string; title: string; updatedAt: number };
 
-export function Sidebar({ threads, current, openIds, running, email, connected, open, collapsed, onNew, listFolders, createFolder, account, loadUsage, resetLimits, onOpen, onArchive, onClose, onLogout, onSettings }: {
+export function Sidebar({ threads, current, openIds, running, email, connected, open, collapsed, onNew, listFolders, createFolder, account, loadUsage, resetLimits, onOpen, onArchive, onClose, onLogout, onSettings, section, onSection }: {
   threads: ThreadInfo[];
   current: string | null;
   openIds: string[];
@@ -26,6 +27,8 @@ export function Sidebar({ threads, current, openIds, running, email, connected, 
   onClose: () => void;
   onLogout: () => void;
   onSettings: () => void;
+  section: Section | null;
+  onSection: (s: Section | null) => void;
 }) {
   const [q, setQ] = useState("");
   const groups = useMemo(() => {
@@ -53,7 +56,7 @@ export function Sidebar({ threads, current, openIds, running, email, connected, 
         </div>
 
         <div className="space-y-2 px-3 py-2">
-          <NewChatMenu onNew={onNew} listFolders={listFolders} createFolder={createFolder} />
+          <NewChatMenu onNew={(cwd) => { onSection(null); onNew(cwd); }} listFolders={listFolders} createFolder={createFolder} />
           <label className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-[var(--muted)] focus-within:bg-[var(--panel)]">
             <Icon name="search" size={15} />
             <input type="search" name="thread-search" autoComplete="off" data-1p-ignore data-lpignore="true" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Search chats…")} className="min-w-0 flex-1 bg-transparent outline-none placeholder:text-[var(--faint)]" />
@@ -67,7 +70,7 @@ export function Sidebar({ threads, current, openIds, running, email, connected, 
               {items.map((th) => (
                 <div key={th.id} className="group/t relative">
                 <button
-                  onClick={() => onOpen(th.id)}
+                  onClick={() => { onSection(null); onOpen(th.id); }}
                   className={`relative block w-full truncate rounded-lg py-1.5 pl-3 pr-8 text-left text-sm ${
                     th.id === current ? "bg-[var(--panel-2)] text-[var(--fg)]" : "text-[var(--fg)]/80 hover:bg-[var(--panel)]"
                   }`}
@@ -90,6 +93,8 @@ export function Sidebar({ threads, current, openIds, running, email, connected, 
           ))}
           {threads.length === 0 && <p className="px-3 pt-4 text-sm text-[var(--faint)]">{t("Nothing here yet")}</p>}
         </nav>
+
+        <SectionNav section={section} onSection={onSection} />
 
         <AccountCard info={account} loadUsage={loadUsage} resetLimits={resetLimits} />
 

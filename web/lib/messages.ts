@@ -120,6 +120,11 @@ export function itemToPart(item: any): Part | null {
       return { type: "reasoning", itemId: item.id, text: tr("Context compacted") };
     case "commandExecution":
       return commandPart(item);
+    // Картинки агента: просмотр файла (view_image, скриншоты браузера) и генерация — показываем сами картинки.
+    case "imageView":
+      return item.path ? { type: "image", itemId: item.id, path: item.path } : null;
+    case "imageGeneration":
+      return item.savedPath ? { type: "image", itemId: item.id, path: item.savedPath } : null;
     case "fileChange": {
       const changes: any[] = item.changes ?? [];
       const verb = (k: any) => ({ add: "+", delete: "−", update: "~" })[(k?.type ?? k) as string] ?? "~";

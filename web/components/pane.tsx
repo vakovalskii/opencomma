@@ -565,13 +565,13 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
   const [draft, setDraft] = useState("");
   const [hint, setHint] = useState(0);
   const [hintsOff, setHintsOff] = useState(false);
-  useEffect(() => runtime.thread.composer.subscribe(() => {
+  useEffect(() => { return runtime.thread.composer.subscribe(() => {
     const text = runtime.thread.composer.getState().text;
     setDraft((d) => {
       if (d !== text) { setHint(0); setHintsOff(false); }
       return text;
     });
-  }), [runtime]);
+  }); }, [runtime]);
   const hints = hintsOff ? null : suggest(draft);
   const complete = (c: SlashCommand) => runtime.thread.composer.setText(`/${c.name}${c.args ? " " : ""}`);
   const onComposerKey = (e: React.KeyboardEvent) => {

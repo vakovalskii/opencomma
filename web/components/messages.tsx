@@ -67,7 +67,7 @@ export function UserEditComposer() {
 export function AssistantMessage() {
   return (
     <MessagePrimitive.Root className="group space-y-2.5">
-      <MessagePrimitive.Parts components={{ Text, Reasoning, tools: { Fallback: ToolCard } }} />
+      <MessagePrimitive.Parts components={{ Text, Reasoning, Image: AgentImage, tools: { Fallback: ToolCard } }} />
       <AssistantFooter />
     </MessagePrimitive.Root>
   );
@@ -298,4 +298,9 @@ function Elicitation({ req, onAnswer }: { req: ServerRequest; onAnswer: (r: Serv
       </div>
     </div>
   );
+}
+
+// Картинка агента (imageView / imageGeneration) — из файла харнесса через fs/readFile.
+function AgentImage({ image }: { image: string }) {
+  return <div className="my-1.5"><LocalImage path={image} /></div>;
 }
