@@ -29,7 +29,7 @@ OpenComma — инфраструктура одного личного аген�
 | | **OpenComma** | **OpenDots** |
 |---|---|---|
 | Статус | прототип, развивается | не поддерживается, переехал в OpenBot |
-| Движок агента | Codex CLI как есть (app-server + codex-acp) | свой: TanStack AI + CopilotKit runtime, модель через OpenAI-совместимый API |
+| Движок агента | Codex CLI как есть (app-server и наш ACP-шлюз поверх него) | свой: TanStack AI + CopilotKit runtime, модель через OpenAI-совместимый API |
 | Протокол к UI | Codex app-server по WS | AG-UI |
 | Протокол наружу | **ACP**: bb, Zed, JetBrains, Orca через `opencomma-acp` | нет; Slack через Channels SDK |
 | Где переписки | у вас: тома Codex (`~/.codex/sessions`) | CopilotKit Intelligence: облако или локальная установка, для неё всё равно нужен вход в CopilotKit |

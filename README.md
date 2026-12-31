@@ -4,7 +4,7 @@
 
 **An open, self-hosted personal agent that keeps working in the background.** Same idea as OpenAI's Dots: one persistent agent per person, with its own machine, recurring jobs and memory. Except everything is yours: the server, the data and the model.
 
-- **Unmodified Codex CLI under the hood.** Chat goes through `codex app-server`; background jobs and IDEs go through ACP (`codex-acp`).
+- **Unmodified Codex CLI under the hood.** Chat goes through `codex app-server`; background jobs and IDEs go through ACP: our own gateway translates ACP to the same app-server, so there is no third-party adapter to lag behind Codex.
 - **Proactive.** Recurring jobs pull in your conversations, maintain an "everything about the user" ontology and bring suggestions to your feed.
 - **The ontology is markdown + git** in the [ontoship](https://github.com/vakovalskii/ontoship) format: people, projects, preferences, habits, goals, days, inbox. You can read and edit it by hand.
 - **ACP is the universal integration layer.** The same agent, with the same memory, plugs into bb, Zed, JetBrains and Orca through `opencomma-acp`.
@@ -37,7 +37,7 @@ Full comparison and what we borrow from it: [docs/reference/opendots-comparison.
 | folder | what |
 |---|---|
 | `web/` | Next.js: Dot (`/dot`), the cockpit, 2FA login, the chat WS bridge, the `/acp` endpoint for integrations, `/api/proactive` |
-| `harness/` | harness image: Codex CLI, codex-acp, the ACP bridge (`acp-bridge.mjs`), ontoship skills, importers |
+| `harness/` | harness image: Codex CLI, the ACP gateway (`acp-bridge.mjs`), ontoship skills, importers |
 | `harness/importers/` | Bitrix24 (`im` webhook), Telegram export (JSON), ChatGPT export (`conversations.json`) |
 | `proactive/` | scheduler: cron, ACP client, built-in jobs (`builtin-jobs.json`), shared instructions (`preamble.md`) |
 | `clients/` | `opencomma-acp`, a stdio ACP agent for IDEs and shells |

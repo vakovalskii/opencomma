@@ -29,7 +29,7 @@ memory is a markdown + git ontology, and ACP is open to the outside.
 | | **OpenComma** | **OpenDots** |
 |---|---|---|
 | Status | prototype, active | unmaintained, moved to OpenBot |
-| Agent engine | Codex CLI as is (app-server + codex-acp) | its own: TanStack AI + CopilotKit runtime, model over an OpenAI-compatible API |
+| Agent engine | Codex CLI as is (app-server, plus our ACP gateway over it) | its own: TanStack AI + CopilotKit runtime, model over an OpenAI-compatible API |
 | Protocol to the UI | Codex app-server over WS | AG-UI |
 | Protocol to the outside | **ACP**: bb, Zed, JetBrains, Orca through `opencomma-acp` | none; Slack through Channels SDK |
 | Where conversations live | with you: Codex volumes (`~/.codex/sessions`) | CopilotKit Intelligence: cloud or a local install that still needs a CopilotKit sign-in |

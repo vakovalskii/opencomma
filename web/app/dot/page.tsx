@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState } from "react";
 import { CodexClient } from "@/lib/codex-client";
 
-type Msg = { id: string; role: "user" | "dot" | "background"; text: string; at: number; job?: string };
+type Kind = "text" | "cmd" | "file" | "web" | "image" | "plan" | "tool" | "attach";
+type Msg = { id: string; role: "user" | "dot" | "background"; text: string; at: number; job?: string; kind?: Kind; img?: string; meta?: string };
 type Section = "dot" | "space" | "connectors" | "jobs";
 const THREAD_KEY = "opencomma.dot.thread";
 
@@ -17,12 +18,45 @@ function pickModel(list: any[]): { model: string; effort: string | null } | null
   return { model: top.model, effort: efforts.length > 1 ? efforts[efforts.length - 2] : efforts[0] ?? null };
 }
 
+// Нативные элементы Codex → карточки ленты. Картинки читаем из контейнера через fs/readFile.
+function itemToMsg(it: any): Msg | null {
+  const base = { id: it.id, role: "dot" as const, at: Date.now() };
+  switch (it.type) {
+    case "commandExecution":
+      return { ...base, kind: "cmd", text: it.command ?? "", meta: `${it.exitCode ?? "…"} · ${it.durationMs ? Math.round(it.durationMs / 100) / 10 + " с" : ""}`, img: undefined,
+        job: (it.aggregatedOutput ?? "").slice(-1500) };
+    case "fileChange":
+      return { ...base, kind: "file", text: (it.changes ?? []).map((c: any) => `${c.kind?.type ?? c.kind ?? "edit"} ${c.path}`).join("\n") };
+    case "webSearch":
+      return { ...base, kind: "web", text: it.query ?? it.action?.query ?? "поиск" };
+    case "imageGeneration":
+      return { ...base, kind: "image", text: it.revisedPrompt ?? "", meta: it.savedPath ?? "", img: it.failure ? undefined : "pending" };
+    case "imageView":
+      return { ...base, kind: "image", text: "смотрит картинку", meta: it.path, img: "pending" };
+    case "plan":
+      return { ...base, kind: "plan", text: it.text ?? "" };
+    case "mcpToolCall":
+    case "dynamicToolCall":
+      return { ...base, kind: "tool", text: `${it.server ?? it.namespace ?? ""} ${it.tool}`.trim(), meta: it.status };
+  }
+  return null;
+}
+
+const toB64 = (f: File) => new Promise<string>((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(String(r.result).split(",")[1] ?? "");
+  r.onerror = rej;
+  r.readAsDataURL(f);
+});
+
 export default function DotPage() {
   const [section, setSection] = useState<Section>("dot");
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [bg, setBg] = useState<Msg[]>([]);
   const [jobs, setJobs] = useState<any[]>([]);
   const [input, setInput] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
+  const [rec, setRec] = useState<MediaRecorder | null>(null);
   const [busy, setBusy] = useState(false);
   const [sel, setSel] = useState<{ model: string; effort: string | null } | null>(null);
   const client = useRef<CodexClient | null>(null);
@@ -42,6 +76,10 @@ export default function DotPage() {
             next[i] = { ...next[i], text: next[i].text + p.delta };
             return next;
           });
+        if (method === "item/completed" && p.item) {
+          const m = itemToMsg(p.item);
+          if (m) { setMsgs((ms) => [...ms.filter((x) => x.id !== m.id), m]); if (m.img === "pending") loadImg(m); }
+        }
         if (method === "turn/completed") { turn.current = null; setBusy(false); }
       },
       // Approvals в Dot: деструктивное всегда спрашивает (execpolicy харнесса), здесь — отказ с просьбой написать текстом.
@@ -49,6 +87,13 @@ export default function DotPage() {
       () => {},
     );
     client.current = c;
+    const loadImg = async (m: Msg) => {
+      if (!m.meta) return;
+      const r = await c.request("fs/readFile", { path: m.meta }).catch(() => null);
+      const ext = m.meta.split(".").pop()?.toLowerCase();
+      const mime = ext === "jpg" || ext === "jpeg" ? "image/jpeg" : ext === "webp" ? "image/webp" : "image/png";
+      setMsgs((ms) => ms.map((x) => (x.id === m.id ? { ...x, img: r ? `data:${mime};base64,${r.dataBase64}` : undefined } : x)));
+    };
     (async () => {
       await c.connect();
       const list = await c.request("model/list", {});
@@ -64,8 +109,10 @@ export default function DotPage() {
             for (const it of turn.items ?? []) {
               if (it.type === "userMessage") hist.push({ id: it.id, role: "user", text: (it.content ?? []).map((x: any) => x.text ?? "").join(""), at: 0 });
               if (it.type === "agentMessage") hist.push({ id: it.id, role: "dot", text: it.text ?? "", at: 0 });
+              else { const m = itemToMsg(it); if (m) { m.at = 0; hist.push(m); } }
             }
           setMsgs(hist);
+          hist.filter((m) => m.img === "pending").forEach(loadImg);
         } catch { localStorage.removeItem(THREAD_KEY); }
       }
     })().catch(() => {});
@@ -85,10 +132,27 @@ export default function DotPage() {
   const send = async () => {
     const text = input.trim();
     const c = client.current;
-    if (!text || !c) return;
+    if ((!text && !files.length) || !c) return;
     setInput("");
-    setMsgs((ms) => [...ms, { id: `u-${Date.now()}`, role: "user", text, at: Date.now() }]);
-    const items = [{ type: "text", text, text_elements: [] }];
+    const att = files;
+    setFiles([]);
+    const items: any[] = [];
+    // Вложения: кладём в /workspace/uploads через fs/writeFile и отдаём агенту нативно (localImage / localAudio).
+    for (const f of att) {
+      const path = `/workspace/uploads/${Date.now()}-${f.name.replace(/[^\w.\-]+/g, "_")}`;
+      const b64 = await toB64(f);
+      await c.request("fs/createDirectory", { path: "/workspace/uploads", recursive: true }).catch(() => {});
+      await c.request("fs/writeFile", { path, dataBase64: b64 });
+      if (f.type.startsWith("image/")) items.push({ type: "localImage", path });
+      else if (f.type.startsWith("audio/")) items.push({ type: "localAudio", path });
+      else items.push({ type: "mention", name: f.name, path });
+      setMsgs((ms) => [...ms, { id: `a-${path}`, role: "user", kind: "attach", text: f.name, at: Date.now(),
+        img: f.type.startsWith("image/") ? `data:${f.type};base64,${b64}` : undefined }]);
+    }
+    if (text) {
+      items.push({ type: "text", text, text_elements: [] });
+      setMsgs((ms) => [...ms, { id: `u-${Date.now()}`, role: "user", text, at: Date.now() }]);
+    }
     if (busy && thread.current && turn.current) {
       // steering: дописываем в идущий ход, не дожидаясь конца
       const ok = await c.request("turn/steer", { threadId: thread.current, expectedTurnId: turn.current, input: items })
@@ -112,6 +176,22 @@ export default function DotPage() {
       }, () => setBusy(false));
   };
 
+  // Голос: запись в браузере → webm-файл → вложение localAudio (Codex понимает аудио нативно).
+  const toggleRec = async () => {
+    if (rec) { rec.stop(); setRec(null); return; }
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
+    if (!stream) return;
+    const r = new MediaRecorder(stream);
+    const chunks: Blob[] = [];
+    r.ondataavailable = (e) => chunks.push(e.data);
+    r.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      setFiles((fs) => [...fs, new File([new Blob(chunks, { type: r.mimeType })], `voice-${Date.now()}.webm`, { type: r.mimeType || "audio/webm" })]);
+    };
+    r.start();
+    setRec(r);
+  };
+
   const feed = [...msgs.map((m, i) => ({ ...m, at: m.at || i })), ...bg].sort((a, b) => a.at - b.at);
   const nav: [Section, string][] = [["dot", "Dot"], ["space", "Пространство"], ["connectors", "Подключения"], ["jobs", "Фоновые задачи"]];
 
@@ -133,21 +213,33 @@ export default function DotPage() {
             <div className="flex-1 overflow-y-auto">
               <div className="mx-auto max-w-3xl px-6 py-8 flex flex-col gap-4">
                 {feed.length === 0 && <div className="text-center text-white/40 mt-24">Dot работает и без вас: смотрит, что нового, и приносит сюда. Напишите что угодно.</div>}
-                {feed.map((m) => (
-                  <div key={m.id} className={m.role === "user" ? "self-end max-w-[80%] rounded-3xl bg-[#1d8cf8] px-5 py-3 whitespace-pre-wrap"
-                    : "self-start max-w-[85%] rounded-3xl bg-[#1f1f1f] px-5 py-3 whitespace-pre-wrap"}>
-                    {m.role === "background" && <div className="mb-1 text-xs text-white/40">в фоне · {m.job}</div>}
-                    {m.text}
-                  </div>
-                ))}
+                {feed.map((m) => <Card key={m.id} m={m} />)}
                 {busy && <div className="self-start text-white/40 text-sm">Dot думает…</div>}
                 <div ref={bottom} />
               </div>
             </div>
             <div className="mx-auto w-full max-w-3xl px-6 pb-6">
-              <div className="flex items-center gap-2 rounded-full bg-[#1f1f1f] px-5 py-3">
+              {files.length > 0 && (
+                <div className="mb-2 flex flex-wrap gap-2">
+                  {files.map((f, i) => (
+                    <span key={i} className="rounded-full bg-white/10 px-3 py-1 text-xs">
+                      {f.type.startsWith("audio/") ? "🎙" : f.type.startsWith("image/") ? "🖼" : "📎"} {f.name}
+                      <button className="ml-2 text-white/50" onClick={() => setFiles((fs) => fs.filter((_, j) => j !== i))}>×</button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              <div className="flex items-center gap-2 rounded-full bg-[#1f1f1f] px-5 py-3"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => { e.preventDefault(); setFiles((fs) => [...fs, ...Array.from(e.dataTransfer.files)]); }}>
+                <label title="Картинка, аудио или файл" className="cursor-pointer text-white/60 hover:text-white">＋
+                  <input type="file" multiple hidden accept="image/*,audio/*,*/*"
+                    onChange={(e) => { setFiles((fs) => [...fs, ...Array.from(e.target.files ?? [])]); e.target.value = ""; }} />
+                </label>
                 <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()}
-                  placeholder="Отправить сообщение" className="flex-1 bg-transparent outline-none" />
+                  onPaste={(e) => { const fl = Array.from(e.clipboardData.files); if (fl.length) setFiles((fs) => [...fs, ...fl]); }}
+                  placeholder="Сообщение, картинка или голос — Dot умеет генерировать картинки, искать, работать с файлами" className="flex-1 bg-transparent outline-none" />
+                <button onClick={toggleRec} title={rec ? "Остановить запись" : "Голосовое"} className={`text-lg ${rec ? "text-red-400 animate-pulse" : "text-white/60 hover:text-white"}`}>🎙</button>
                 <button onClick={send} title={busy ? "Дописать в текущий ход" : "Отправить"} className="h-9 w-9 rounded-full bg-[#1d8cf8] disabled:opacity-40">↑</button>
               </div>
             </div>
@@ -185,6 +277,37 @@ export default function DotPage() {
           </div>
         )}
       </main>
+    </div>
+  );
+}
+
+function Card({ m }: { m: Msg }) {
+  const bubble = m.role === "user" ? "self-end max-w-[80%] rounded-3xl bg-[#1d8cf8] px-5 py-3 whitespace-pre-wrap"
+    : "self-start max-w-[85%] rounded-3xl bg-[#1f1f1f] px-5 py-3 whitespace-pre-wrap";
+  if (m.kind === "image" || (m.kind === "attach" && m.img))
+    return (
+      <div className={`${m.role === "user" ? "self-end" : "self-start"} max-w-[70%]`}>
+        {m.img && m.img !== "pending" ? <img src={m.img} alt={m.text} className="rounded-2xl border border-white/10" />
+          : <div className="h-48 w-64 rounded-2xl bg-white/5 animate-pulse" />}
+        {m.text && <div className="mt-1 text-xs text-white/40">{m.kind === "image" ? "🎨 " : ""}{m.text}</div>}
+      </div>
+    );
+  if (m.kind === "attach") return <div className="self-end text-xs text-white/50">📎 {m.text}</div>;
+  if (m.kind === "cmd")
+    return (
+      <details className="self-start max-w-[85%] w-full rounded-2xl border border-white/10 px-4 py-2 text-sm">
+        <summary className="cursor-pointer font-mono text-white/70">$ {m.text.slice(0, 120)} <span className="text-white/30">{m.meta}</span></summary>
+        {m.job && <pre className="mt-2 max-h-64 overflow-auto text-xs text-white/50 whitespace-pre-wrap">{m.job}</pre>}
+      </details>
+    );
+  if (m.kind === "file") return <div className="self-start rounded-2xl border border-white/10 px-4 py-2 font-mono text-xs text-emerald-300/80 whitespace-pre-wrap">✎ {m.text}</div>;
+  if (m.kind === "web") return <div className="self-start text-sm text-white/50">🔎 ищет: {m.text}</div>;
+  if (m.kind === "tool") return <div className="self-start text-sm text-white/50">🧩 {m.text} <span className="text-white/30">{m.meta}</span></div>;
+  if (m.kind === "plan") return <div className="self-start max-w-[85%] rounded-2xl border border-sky-400/20 px-4 py-2 text-sm whitespace-pre-wrap">📋 {m.text}</div>;
+  return (
+    <div className={bubble}>
+      {m.role === "background" && <div className="mb-1 text-xs text-white/40">в фоне · {m.job}</div>}
+      {m.text}
     </div>
   );
 }

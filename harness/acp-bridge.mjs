@@ -1,37 +1,169 @@
 #!/usr/bin/env node
-// ACP-мост внутри контейнера харнесса. Ядро CLI не трогаем: Codex CLI ставится как есть,
-// ACP поверх него даёт адаптер codex-acp (stdio JSON-RPC). Мост выставляет его в сеть core
-// как WebSocket: одно соединение = один процесс codex-acp, строка JSON = одно WS-сообщение.
-// Авторизация: заголовок Authorization: Bearer <токен из ACP_TOKEN_FILE>.
-import { spawn } from "node:child_process";
+// ACP-шлюз внутри контейнера харнесса. Ядро Codex CLI не трогаем.
+// Снаружи — Agent Client Protocol (JSON-RPC, одна строка = одно WS-сообщение): его говорят Zed, JetBrains, bb, Orca,
+// opencomma-acp (stdio) и фоновые задачи proactive. Внутри — родной протокол Codex app-server (ws://127.0.0.1:4500),
+// тот же, что у веба. Сторонний адаптер не нужен: он отстаёт от ядра (codex-acp 0.16 падал на новых уровнях reasoning).
+// ACP-сессия = тред Codex, поэтому разговор из IDE виден и в Dot, а память и онтология общие.
+// Авторизация: Authorization: Bearer <токен из ACP_TOKEN_FILE>.
 import { readFileSync } from "node:fs";
-import { WebSocketServer } from "ws";
+import WebSocket, { WebSocketServer } from "ws";
 
 const port = Number(process.env.ACP_PORT ?? 4600);
-const token = readFileSync(process.env.ACP_TOKEN_FILE ?? "/run/secrets/ws-token", "utf8").trim();
-const cmd = (process.env.ACP_AGENT_CMD ?? "codex-acp").split(" ");
+const tokenFile = process.env.ACP_TOKEN_FILE ?? "/run/secrets/ws-token";
+const token = readFileSync(tokenFile, "utf8").trim();
+const APP = process.env.APP_SERVER_URL ?? "ws://127.0.0.1:4500";
+const CWD = process.env.ACP_CWD ?? "/workspace";
+const TURN_CAP_MS = 2 * 60 * 60_000;
 
-const wss = new WebSocketServer({
-  port,
-  verifyClient: ({ req }) => req.headers.authorization === `Bearer ${token}`,
-});
+// Модель как в Dot: дефолтная, предпоследний уровень reasoning.
+function pickModel(list) {
+  const ms = list.filter((m) => !m.hidden);
+  const m = ms.find((x) => x.isDefault) ?? ms[0];
+  if (!m) return {};
+  const e = (m.supportedReasoningEfforts ?? []).map((x) => x.reasoningEffort ?? x);
+  return { model: m.model, effort: e.length > 1 ? e[e.length - 2] : e[0] };
+}
 
-wss.on("connection", (ws) => {
-  const child = spawn(cmd[0], cmd.slice(1), { stdio: ["pipe", "pipe", "inherit"], cwd: process.env.ACP_CWD ?? "/workspace" });
-  child.on("error", (e) => { console.error(`acp-bridge: ${e.message}`); ws.close(1011, "agent failed to start"); });
-  let buf = "";
-  child.stdout.on("data", (d) => {
-    buf += d;
-    let i;
-    while ((i = buf.indexOf("\n")) >= 0) {
-      const line = buf.slice(0, i).trim();
-      buf = buf.slice(i + 1);
-      if (line) ws.send(line);
+const toolKind = (it) =>
+  it.type === "commandExecution" ? "execute" : it.type === "fileChange" ? "edit" : it.type === "webSearch" ? "fetch" : "other";
+const toolTitle = (it) =>
+  it.type === "commandExecution" ? it.command
+  : it.type === "fileChange" ? (it.changes ?? []).map((c) => c.path).join(", ")
+  : it.type === "webSearch" ? `search: ${it.query ?? ""}`
+  : it.type === "imageGeneration" ? `image: ${it.revisedPrompt ?? ""}`
+  : it.tool ?? it.type;
+const TOOL_ITEMS = new Set(["commandExecution", "fileChange", "webSearch", "mcpToolCall", "dynamicToolCall", "imageGeneration", "imageView"]);
+
+const wss = new WebSocketServer({ port, verifyClient: ({ req }) => req.headers.authorization === `Bearer ${token}` });
+
+wss.on("connection", (client) => {
+  const app = new WebSocket(APP, { headers: { Authorization: `Bearer ${token}` } });
+  let nextId = 0;
+  const pending = new Map();
+  const turns = new Map(); // threadId -> { turnId, acpId, timer }
+  let sel = null;
+  const out = (msg) => client.readyState === WebSocket.OPEN && client.send(JSON.stringify({ jsonrpc: "2.0", ...msg }));
+  const update = (sessionId, u) => out({ method: "session/update", params: { sessionId, update: u } });
+
+  const appReady = new Promise((res, rej) => {
+    app.on("open", async () => {
+      try {
+        await call("initialize", { clientInfo: { name: "opencomma-acp", title: "OpenComma ACP", version: "0.2.0" } });
+        app.send(JSON.stringify({ method: "initialized" }));
+        sel = pickModel((await call("model/list", {})).data ?? []);
+        res();
+      } catch (e) { rej(e); }
+    });
+    app.on("error", rej);
+  });
+  function call(method, params) {
+    const id = ++nextId;
+    app.send(JSON.stringify({ id, method, params }));
+    return new Promise((res, rej) => pending.set(id, { res, rej }));
+  }
+
+  app.on("message", (raw) => {
+    const msg = JSON.parse(raw.toString());
+    if (msg.id !== undefined && !msg.method) {
+      const p = pending.get(msg.id);
+      if (!p) return;
+      pending.delete(msg.id);
+      return msg.error ? p.rej(new Error(msg.error.message)) : p.res(msg.result);
+    }
+    if (msg.method && msg.id !== undefined) {
+      // approval_policy=never — запросов быть не должно; если пришёл, решает человек в Dot, здесь отказ
+      return app.send(JSON.stringify({ id: msg.id, result: { decision: "decline" } }));
+    }
+    const p = msg.params ?? {};
+    const sid = p.threadId;
+    if (!sid) return;
+    switch (msg.method) {
+      case "item/agentMessage/delta":
+        return update(sid, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: p.delta } });
+      case "item/reasoning/summaryTextDelta":
+        return update(sid, { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: p.delta } });
+      case "item/started":
+        if (TOOL_ITEMS.has(p.item?.type))
+          update(sid, { sessionUpdate: "tool_call", toolCallId: p.item.id, title: toolTitle(p.item), kind: toolKind(p.item), status: "in_progress" });
+        return;
+      case "item/completed": {
+        const it = p.item;
+        if (!TOOL_ITEMS.has(it?.type)) return;
+        const text = it.aggregatedOutput ?? (it.savedPath ? `saved: ${it.savedPath}` : "");
+        return update(sid, {
+          sessionUpdate: "tool_call_update", toolCallId: it.id,
+          status: it.status === "failed" || it.failure ? "failed" : "completed",
+          ...(text ? { content: [{ type: "content", content: { type: "text", text: String(text).slice(-4000) } }] } : {}),
+        });
+      }
+      case "turn/plan/updated":
+        return update(sid, { sessionUpdate: "plan", entries: (p.plan ?? []).map((s) => ({ content: s.step, priority: "medium", status: s.status === "inProgress" ? "in_progress" : s.status ?? "pending" })) });
+      case "turn/completed": {
+        const t = turns.get(sid);
+        if (!t) return;
+        clearTimeout(t.timer);
+        turns.delete(sid);
+        const st = p.turn?.status;
+        return out({ id: t.acpId, result: { stopReason: st === "interrupted" ? "cancelled" : "end_turn" } });
+      }
     }
   });
-  ws.on("message", (m) => child.stdin.write(m.toString().replace(/\n/g, " ") + "\n"));
-  ws.on("close", () => child.kill("SIGTERM"));
-  child.on("exit", () => ws.close());
+
+  const toInput = (prompt) => (prompt ?? []).flatMap((b) => {
+    if (b.type === "text") return [{ type: "text", text: b.text, text_elements: [] }];
+    if (b.type === "image" && b.data) return [{ type: "image", url: `data:${b.mimeType};base64,${b.data}` }];
+    if (b.type === "resource_link") return [{ type: "mention", name: b.name ?? b.uri, path: b.uri.replace(/^file:\/\//, "") }];
+    if (b.type === "resource" && b.resource?.text) return [{ type: "text", text: `${b.resource.uri}\n${b.resource.text}`, text_elements: [] }];
+    return [];
+  });
+
+  const handlers = {
+    initialize: async () => ({
+      protocolVersion: 1,
+      agentCapabilities: { loadSession: true, promptCapabilities: { image: true, embeddedContext: true, audio: false } },
+      agentInfo: { name: "opencomma", title: "OpenComma Dot", version: "0.2.0" },
+      authMethods: [],
+    }),
+    "session/new": async (pr) => {
+      await appReady;
+      const r = await call("thread/start", { cwd: pr?.cwd && pr.cwd.startsWith("/workspace") ? pr.cwd : CWD, model: sel.model });
+      return { sessionId: r.thread.id };
+    },
+    "session/load": async (pr) => {
+      await appReady;
+      await call("thread/resume", { threadId: pr.sessionId });
+      return null;
+    },
+    "session/prompt": async (pr, id) => {
+      await appReady;
+      const threadId = pr.sessionId;
+      const r = await call("turn/start", { threadId, input: toInput(pr.prompt), model: sel.model, effort: sel.effort });
+      const timer = setTimeout(() => call("turn/interrupt", { threadId, turnId: r.turn.id }).catch(() => {}), TURN_CAP_MS);
+      turns.set(threadId, { turnId: r.turn.id, acpId: id, timer });
+      return undefined; // ответ придёт на turn/completed
+    },
+    "session/cancel": async (pr) => {
+      const t = turns.get(pr.sessionId);
+      if (t) await call("turn/interrupt", { threadId: pr.sessionId, turnId: t.turnId }).catch(() => {});
+      return undefined;
+    },
+    "session/set_mode": async () => null,
+  };
+
+  client.on("message", async (raw) => {
+    let msg;
+    try { msg = JSON.parse(raw.toString()); } catch { return; }
+    const h = handlers[msg.method];
+    if (!h) { if (msg.id !== undefined) out({ id: msg.id, error: { code: -32601, message: `method not found: ${msg.method}` } }); return; }
+    try {
+      const result = await h(msg.params, msg.id);
+      if (result !== undefined && msg.id !== undefined) out({ id: msg.id, result });
+    } catch (e) {
+      if (msg.id !== undefined) out({ id: msg.id, error: { code: -32603, message: e.message } });
+    }
+  });
+  client.on("close", () => app.close());
+  app.on("close", () => client.close());
 });
 
-console.log(`acp-bridge: ws://0.0.0.0:${port} -> ${cmd.join(" ")}`);
+console.log(`acp-bridge: ws://0.0.0.0:${port} (ACP) -> ${APP} (Codex app-server)`);

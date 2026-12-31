@@ -168,7 +168,7 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
     });
   }, []);
 
-  // A line from Paddock itself in the chat: what went wrong, instead of a silently empty pane or a vanished message.
+  // A line from OpenComma itself in the chat: what went wrong, instead of a silently empty pane or a vanished message.
   const notice = useCallback((text: string, warn = true) => {
     setMessages((ms) => [...ms.filter((m) => m.id !== "notice"), { id: "notice", role: "assistant", turnId: "", parts: [{ type: "text", itemId: "notice", text: warn ? `⚠️ ${text}` : text }] }]);
   }, []);

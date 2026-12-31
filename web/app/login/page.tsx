@@ -50,7 +50,7 @@ export default function Login() {
       <form onSubmit={submit} className="w-full max-w-sm space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-6 shadow-2xl shadow-black/40">
         <div className="mb-2 flex items-center gap-2">
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] font-mono text-sm font-bold text-black">{">_"}</span>
-          <h1 className="text-lg font-semibold">Paddock</h1>
+          <h1 className="text-lg font-semibold">OpenComma</h1>
         </div>
         {/* key у полей обязательны: без них React отдаёт поле пароля под код, и пароль виден открытым текстом. */}
         {needCode ? (

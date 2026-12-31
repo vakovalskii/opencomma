@@ -1,4 +1,4 @@
-// Вкладка «Инструменты»: CLI-инструменты Paddock (реестр web/tools/) и все скиллы харнесса с вкл/выкл.
+// Вкладка «Инструменты»: CLI-инструменты OpenComma (реестр web/tools/) и все скиллы харнесса с вкл/выкл.
 // Плюс поповер «что доступно в этой сессии» для статус-бара окна чата.
 import { useEffect, useMemo, useState } from "react";
 import { installTool, localized, listSkills, loadRegistry, removeTool, setSkillEnabled, toolBin, toolState, type Skill, type Tool, type ToolState } from "@/lib/tools";
@@ -27,12 +27,12 @@ export function ToolsTab({ request }: { request: Request }) {
   return (
     <div className="space-y-6">
       <p className="text-sm text-[var(--muted)]">
-        {t("A Paddock tool is a command plus a skill that tells the agent when to call it. Every harness and every model has a shell, so tools don't depend on Codex or on the provider.")}
+        {t("A OpenComma tool is a command plus a skill that tells the agent when to call it. Every harness and every model has a shell, so tools don't depend on Codex or on the provider.")}
       </p>
       {error && <p className="text-sm text-[var(--red)]">{error}</p>}
 
       <section className="space-y-2">
-        <h3 className="text-xs font-medium uppercase tracking-wide text-[var(--faint)]">{t("Paddock tools")}</h3>
+        <h3 className="text-xs font-medium uppercase tracking-wide text-[var(--faint)]">{t("OpenComma tools")}</h3>
         {!tools && !error && <p className="text-sm text-[var(--faint)]">{t("reading registry…")}</p>}
         {tools?.map((t) => <ToolCard key={t.id} tool={t} request={request} onChange={() => reloadSkills(true)} />)}
       </section>
@@ -56,16 +56,16 @@ export function ToolsTab({ request }: { request: Request }) {
   );
 }
 
-// Группы: Paddock, свои, по плагину (префикс до «:» — openai-templates и т. п.), системные. Большие плагинные — свёрнуты.
+// Группы: OpenComma, свои, по плагину (префикс до «:» — openai-templates и т. п.), системные. Большие плагинные — свёрнуты.
 function groupSkills(skills: Skill[], paddock: Set<string>) {
   const groups = new Map<string, Skill[]>();
   const add = (k: string, s: Skill) => groups.set(k, [...(groups.get(k) ?? []), s]);
   for (const s of skills) {
-    if (paddock.has(s.name)) add("Paddock", s);
+    if (paddock.has(s.name)) add("OpenComma", s);
     else if (s.name.includes(":")) add(s.name.split(":")[0], s);
     else add(scopeLabel[s.scope] ? `${scopeLabel[s.scope][0].toUpperCase()}${scopeLabel[s.scope].slice(1)}` : s.scope, s);
   }
-  const order = (t: string) => (t === "Paddock" ? 0 : t === "Personal" ? 1 : t === "Project" ? 2 : t === "System" ? 9 : 5);
+  const order = (t: string) => (t === "OpenComma" ? 0 : t === "Personal" ? 1 : t === "Project" ? 2 : t === "System" ? 9 : 5);
   return [...groups.entries()]
     .map(([title, list]) => ({ title, skills: list, open: order(title) < 5 }))
     .sort((a, b) => order(a.title) - order(b.title) || a.title.localeCompare(b.title));
@@ -181,7 +181,7 @@ async function cleanupLegacyImages(request: Request) {
   for (const f of ["images-mcp.mjs", "paddock-images.mjs", "images.json"]) await request("fs/remove", { path: `/home/codex/.codex/paddock/${f}`, force: true }).catch(() => {});
 }
 
-// Что доступно агенту в этом окне: включённые скиллы для папки чата и установленные инструменты Paddock.
+// Что доступно агенту в этом окне: включённые скиллы для папки чата и установленные инструменты OpenComma.
 // «Использован» — агент в этом чате читал SKILL.md или запускал команду инструмента.
 export function SessionTools({ request, cwd, commands }: { request: Request; cwd: string; commands: string[] }) {
   const [open, setOpen] = useState(false);
@@ -215,7 +215,7 @@ export function SessionTools({ request, cwd, commands }: { request: Request; cwd
       </button>
       {open && (
         <div className="absolute bottom-full left-0 z-30 mb-2 max-h-80 w-80 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--panel)] p-2 text-[12px] shadow-2xl shadow-black/60" onMouseLeave={() => setOpen(false)}>
-          <div className="px-1 pb-1 text-[11px] uppercase tracking-wide text-[var(--faint)]">CLI Paddock</div>
+          <div className="px-1 pb-1 text-[11px] uppercase tracking-wide text-[var(--faint)]">CLI OpenComma</div>
           {tools.length === 0 && <div className="px-1 pb-1 text-[var(--faint)]">{t("none — enable them in Settings → Tools")}</div>}
           {tools.map((t) => (
             <div key={t.id} className="flex items-center gap-2 px-1 py-0.5">

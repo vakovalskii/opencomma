@@ -30,7 +30,7 @@ export class CodexClient {
       this.onClose();
     };
     await this.request("initialize", {
-      clientInfo: { name: "paddock-web", title: "Paddock", version: "0.1.0" },
+      clientInfo: { name: "opencomma-web", title: "OpenComma", version: "0.1.0" },
       capabilities: null,
     });
     this.send({ method: "initialized" });

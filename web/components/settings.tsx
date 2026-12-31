@@ -39,7 +39,7 @@ export function Settings({ email, account, models, ndModels, reloadNeuralDeep, r
     ["tools", "Tools"],
     ["codex", "Codex"],
     ["proxy", "Proxies"],
-    ["web", "Paddock login"],
+    ["web", "OpenComma login"],
   ] as const;
 
   return (
@@ -171,7 +171,7 @@ function AccountTab({ account, request, loginEvent }: { account: AccountInfo | n
           <input type="password" name="openai-api-key" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="sk-…" autoComplete="off" className={field} />
           <button onClick={useKey} disabled={!apiKey.trim().startsWith("sk-")} className={secondary}>{t("Save")}</button>
         </div>
-        <p className="text-xs text-[var(--faint)]">{t("The key goes straight to Codex (its auth.json in the container); Paddock doesn't store it.")}</p>
+        <p className="text-xs text-[var(--faint)]">{t("The key goes straight to Codex (its auth.json in the container); OpenComma doesn't store it.")}</p>
       </section>
 
       {status && <div className={`text-sm ${status.ok ? "text-[var(--green)]" : "text-[var(--red)]"}`}>{status.text}</div>}
@@ -321,7 +321,7 @@ function WebTab({ email }: { email: string }) {
   return (
     <div className="space-y-8">
     <form onSubmit={change} className="max-w-sm space-y-3" autoComplete="on">
-      <h3 className="font-medium">{t("Paddock password")}</h3>
+      <h3 className="font-medium">{t("OpenComma password")}</h3>
       {/* Логин для менеджера паролей: без него Chrome вписывает почту в первое попавшееся поле страницы — в поиск по чатам. */}
       <input type="text" name="username" autoComplete="username" value={email} readOnly hidden />
       <input type="password" value={cur} onChange={(e) => setCur(e.target.value)} placeholder={t("current password")} autoComplete="current-password" className={field} />
@@ -357,7 +357,7 @@ function TwoFactor({ email }: { email: string }) {
   };
 
   const start = () => run(async () => {
-    const { data, error } = await authClient.twoFactor.enable({ password: pass, issuer: "Paddock" });
+    const { data, error } = await authClient.twoFactor.enable({ password: pass, issuer: "OpenComma" });
     if (error || !data) throw new Error(error?.status === 400 || error?.status === 401 ? t("Wrong password") : error?.message ?? t("failed"));
     if (!("totpURI" in data)) throw new Error(t("server didn't return a TOTP"));
     const secret = new URL(data.totpURI).searchParams.get("secret") ?? "";
@@ -386,7 +386,7 @@ function TwoFactor({ email }: { email: string }) {
       {!setup && (
         <form onSubmit={(e) => { e.preventDefault(); void (enabled ? disable() : start()); }} className="flex gap-2">
           <input type="text" name="username" autoComplete="username" value={email} readOnly hidden />
-          <input type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder={t("confirm with your Paddock password")} autoComplete="current-password" className={field} />
+          <input type="password" value={pass} onChange={(e) => setPass(e.target.value)} placeholder={t("confirm with your OpenComma password")} autoComplete="current-password" className={field} />
           <button disabled={!pass || busy} className={`${enabled ? secondary : primary} shrink-0`}>{busy ? "…" : enabled ? t("Disable 2FA") : t("Enable 2FA")}</button>
         </form>
       )}
@@ -480,7 +480,7 @@ function ProxyTab() {
   return (
     <div className="space-y-5">
       <p className="text-sm text-[var(--muted)]">
-        {t("Codex and Paddock reach the internet through these proxies — they have no direct access. Order = priority: if the top one doesn't respond, the next one is used.")}
+        {t("Codex and OpenComma reach the internet through these proxies — they have no direct access. Order = priority: if the top one doesn't respond, the next one is used.")}
       </p>
 
       <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[var(--panel-2)] p-3 text-sm">
@@ -588,7 +588,7 @@ function NeuralDeepTab({ request, models, reload }: { request: Request; models: 
     <div className="space-y-5">
       <p className="text-sm text-[var(--muted)]">
         {t("Models from")} <a href="https://neuraldeep.ru/docs" target="_blank" rel="noreferrer noopener" className="text-[var(--accent)] underline underline-offset-2">neuraldeep.ru</a> {t("via the Responses API. The key goes into")}{" "}
-        <span className="font-mono">config.toml</span> {t("of your Codex; Paddock doesn't store it. The key's chat models will appear in the model picker under “NeuralDeep”.")}
+        <span className="font-mono">config.toml</span> {t("of your Codex; OpenComma doesn't store it. The key's chat models will appear in the model picker under “NeuralDeep”.")}
       </p>
 
       <div className="flex items-center gap-3 rounded-xl bg-[var(--panel-2)] p-3 text-sm">

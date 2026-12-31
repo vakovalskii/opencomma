@@ -66,7 +66,7 @@ code{overflow-wrap:anywhere;font-size:14px}
 <!-- harness -->
 <rect x="560" y="60" width="360" height="250" fill="none" stroke="#e3120b" stroke-width="2"/><text x="574" y="84" font-weight="600" fill="#e3120b">harness-&lt;user&gt; (gVisor)</text>
 <text x="574" y="110">Codex CLI app-server :4500 (ядро как есть)</text>
-<text x="574" y="132">codex-acp + ACP-мост :4600</text>
+<text x="574" y="132">ACP-шлюз :4600 → app-server</text>
 <text x="574" y="154">скиллы kb-search / kb-curate (ontoship)</text>
 <text x="574" y="176">импортёры: bitrix24 · telegram · chatgpt</text>
 <rect x="580" y="196" width="320" height="96" fill="none" stroke="currentColor" opacity=".6"/>
@@ -119,7 +119,7 @@ code{overflow-wrap:anywhere;font-size:14px}
 <div class="steps">
   <div><code>cron</code><span>proactive-&lt;user&gt; раз в минуту сверяет расписание задач из <code>jobs.json</code>.</span></div>
   <div><code>ACP</code><span>Открывает WebSocket к мосту харнесса, вызывает <code>initialize → session/new → session/prompt</code> с общей инструкцией и текстом задачи.</span></div>
-  <div><code>codex-acp</code><span>Мост запускает адаптер, тот ведёт обычный ход Codex: shell, скиллы ontoship, импортёры.</span></div>
+  <div><code>acp-bridge</code><span>Шлюз переводит ACP в протокол app-server: ход идёт в том же Codex, что и чат, со shell, скиллами ontoship и импортёрами.</span></div>
   <div><code>permissions</code><span>Без человека разрешается только «один раз». Всё остальное получает отказ, и агент пишет предложение в инбокс.</span></div>
   <div><code>git commit</code><span>Изменения онтологии коммитятся в <code>/workspace/me</code>. Ответ сохраняется в <code>runs/&lt;job&gt;/</code>, веб показывает его в ленте.</span></div>
 </div>
@@ -133,7 +133,7 @@ code{overflow-wrap:anywhere;font-size:14px}
 <tr><td>edge</td><td>nginx, единственный порт наружу, TLS снимает хост (Caddy/Traefik)</td><td>outside + core</td><td>read-only конфиг</td></tr>
 <tr><td>web</td><td>UI Dot и кокпит на 4 чата, 2FA, WS-мост чата, вход <code>/acp</code> по токену интеграции</td><td>core</td><td>cap_drop ALL</td></tr>
 <tr><td>egress</td><td>gost, цепочка прокси с переключением, здоровье по каждому API</td><td>core + outside</td><td>read-only, 128 МБ</td></tr>
-<tr><td class="k">harness-&lt;user&gt;</td><td>Codex CLI app-server, codex-acp и мост, скиллы, импортёры, тома с историей и workspace</td><td>только core (internal)</td><td>gVisor runsc, cap_drop ALL, 6 ГБ</td></tr>
+<tr><td class="k">harness-&lt;user&gt;</td><td>Codex CLI app-server и ACP-шлюз, скиллы, импортёры, тома с историей и workspace</td><td>только core (internal)</td><td>gVisor runsc, cap_drop ALL, 6 ГБ</td></tr>
 <tr><td>proactive-&lt;user&gt;</td><td>планировщик задач, ACP-клиент, журнал запусков</td><td>core</td><td>128 МБ, 0.25 CPU</td></tr>
 <tr><td>browser-&lt;user&gt;</td><td>Chromium с постоянным профилем (Telegram/Bitrix web), CDP для агента. Профиль compose <code>browser</code></td><td>core, через egress</td><td>отдельный контейнер</td></tr>
 </tbody></table></div>

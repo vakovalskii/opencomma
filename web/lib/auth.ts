@@ -23,7 +23,7 @@ const options = {
   advanced: { ipAddress: { ipAddressHeaders: ["x-forwarded-for"], trustedProxies: ["127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"] } },
   // 2FA по TOTP (Authy, Google Authenticator, 1Password): включается в Настройки → Вход в морду.
   // Включается сразу после «Включить»: показали QR, пользователь добавил его в Authy — готово, без ввода кода в настройках.
-  plugins: [twoFactor({ issuer: "Paddock", skipVerificationOnEnable: true })],
+  plugins: [twoFactor({ issuer: "OpenComma", skipVerificationOnEnable: true })],
 } satisfies BetterAuthOptions;
 
 export const auth = betterAuth(options);

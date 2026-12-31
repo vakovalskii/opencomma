@@ -4,7 +4,7 @@
 
 **一个开源、自托管、在后台持续工作的个人智能体。** 思路与 OpenAI 的 Dots 相同：每人一个常驻智能体，有自己的机器、定时任务和记忆。不同的是，服务器、数据和模型全部归你所有。
 
-- **底层是未经修改的 Codex CLI。** 聊天走 `codex app-server`，后台任务和 IDE 走 ACP（`codex-acp`）。
+- **底层是未经修改的 Codex CLI。** 聊天走 `codex app-server`，后台任务和 IDE 走 ACP：自有网关把 ACP 转换到同一个 app-server，不依赖落后于 Codex 的第三方适配器。
 - **主动工作。** 定时任务自动拉取你的对话，维护一份"关于用户的一切"本体，并把建议推送到信息流。
 - **本体就是 markdown + git**，采用 [ontoship](https://github.com/vakovalskii/ontoship) 格式：人物、项目、偏好、习惯、目标、日记、收件箱。可以直接阅读和手动修改。
 - **ACP 是通用集成层。** 同一个智能体、同一份记忆，可通过 `opencomma-acp` 接入 bb、Zed、JetBrains 和 Orca。
@@ -37,7 +37,7 @@
 | 目录 | 内容 |
 |---|---|
 | `web/` | Next.js：Dot（`/dot`）、控制台、2FA 登录、聊天 WS 桥、集成入口 `/acp`、`/api/proactive` |
-| `harness/` | harness 镜像：Codex CLI、codex-acp、ACP 桥（`acp-bridge.mjs`）、ontoship 技能、导入器 |
+| `harness/` | harness 镜像：Codex CLI、ACP 网关（`acp-bridge.mjs`）、ontoship 技能、导入器 |
 | `harness/importers/` | Bitrix24（`im` webhook）、Telegram 导出（JSON）、ChatGPT 导出（`conversations.json`） |
 | `proactive/` | 调度器：cron、ACP 客户端、内置任务（`builtin-jobs.json`）、通用指令（`preamble.md`） |
 | `clients/` | `opencomma-acp`：面向 IDE 和终端的 stdio ACP 智能体 |

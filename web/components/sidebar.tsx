@@ -49,7 +49,7 @@ export function Sidebar({ threads, current, openIds, running, email, connected, 
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] font-mono text-sm font-bold text-black">
             {">_"}
           </span>
-          <span className="font-semibold tracking-tight">Paddock</span>
+          <span className="font-semibold tracking-tight">OpenComma</span>
         </div>
 
         <div className="space-y-2 px-3 py-2">
