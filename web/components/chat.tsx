@@ -5,7 +5,7 @@
 import { createRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { CodexClient, type ServerRequest } from "@/lib/codex-client";
-import { t } from "@/lib/i18n";
+import { locale, t } from "@/lib/i18n";
 import { store } from "@/lib/store";
 import { refreshTools } from "@/lib/tools";
 import type { AccountInfo, Snapshot } from "./account";
@@ -15,6 +15,7 @@ import type { Model, Selection } from "./model-picker";
 import { CWD, Pane, type PaneCommand, type PaneHandle, type PaneState } from "./pane";
 import { Settings, type LoginEvent } from "./settings";
 import { Sidebar, type ThreadInfo } from "./sidebar";
+import { backgroundJob } from "@/lib/background";
 import { SectionView, type Section } from "./sections";
 import type { RateLimits } from "./status-bar";
 
@@ -87,11 +88,22 @@ function Workspace({ email }: { email: string }) {
     setCommands((cs) => cs.map((x, i) => (i === pane ? ({ ...c, n: ++counter.current } as PaneCommand) : x)));
 
   const loadThreads = useCallback(async () => {
-    const res = await client.current!.request("thread/list", { limit: 100, sortKey: "updated_at" });
+    // Фоновых тредов больше, чем чатов: листаем дальше, пока не наберём 100 чатов, иначе старые чаты выпадут из списка.
+    const data: any[] = [];
+    let cursor: string | null = null;
+    for (let page = 0; page < 10; page++) {
+      const res: any = await client.current!.request("thread/list", { limit: 100, sortKey: "updated_at", cursor });
+      data.push(...res.data);
+      cursor = res.nextCursor ?? null;
+      if (!cursor || data.filter((t) => !backgroundJob(t.preview)).length >= 100) break;
+    }
     // После thread/revert codex 0.165 отдаёт тред дважды (старое и новое превью) — оставляем первую, свежую запись.
     const seen = new Set<string>();
-    const fresh = res.data.filter((t: any) => !seen.has(t.id) && seen.add(t.id));
-    setThreads(fresh.map((th: any) => ({ id: th.id, title: th.name || th.preview || t("untitled"), updatedAt: th.updatedAt })));
+    const fresh = data.filter((t: any) => !seen.has(t.id) && seen.add(t.id));
+    setThreads(fresh.map((th: any) => {
+      const job = backgroundJob(th.preview);
+      return { id: th.id, title: th.name || (job && `${job} · ${new Date(th.createdAt * 1000).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`) || th.preview || t("untitled"), updatedAt: th.updatedAt, background: !!job };
+    }));
   }, []);
 
   const loadAccount = useCallback(async () => {

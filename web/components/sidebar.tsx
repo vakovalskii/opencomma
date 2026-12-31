@@ -2,12 +2,13 @@ import { InstallButton } from "./install";
 import { CommaLogo } from "./logo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { dayGroup } from "@/lib/format";
+import { store } from "@/lib/store";
 import { getLang, setLang, t } from "@/lib/i18n";
 import { AccountCard, type AccountInfo } from "./account";
 import { Icon } from "./icons";
 import { SectionNav, type Section } from "./sections";
 
-export type ThreadInfo = { id: string; title: string; updatedAt: number };
+export type ThreadInfo = { id: string; title: string; updatedAt: number; background?: boolean };
 
 export function Sidebar({ threads, current, openIds, running, email, connected, open, collapsed, onNew, listFolders, createFolder, account, loadUsage, resetLimits, onOpen, onArchive, onClose, onLogout, onSettings, section, onSection }: {
   threads: ThreadInfo[];
@@ -35,7 +36,7 @@ export function Sidebar({ threads, current, openIds, running, email, connected, 
   const [q, setQ] = useState("");
   const groups = useMemo(() => {
     const out: [string, ThreadInfo[]][] = [];
-    for (const t of threads.filter((t) => t.title.toLowerCase().includes(q.toLowerCase()))) {
+    for (const t of threads.filter((t) => !t.background && t.title.toLowerCase().includes(q.toLowerCase()))) {
       const g = dayGroup(t.updatedAt);
       const last = out[out.length - 1];
       if (last?.[0] === g) last[1].push(t);
@@ -43,6 +44,33 @@ export function Sidebar({ threads, current, openIds, running, email, connected, 
     }
     return out;
   }, [threads, q]);
+  // Фоновые задачи агента спрятаны под кат; поиск раскрывает его, если нашёл что-то внутри.
+  const background = threads.filter((t) => t.background && t.title.toLowerCase().includes(q.toLowerCase()));
+  const [showBg, setShowBg] = useState(() => store.get<boolean>("opencomma.showBackground", false));
+  const bgOpen = showBg || !!q;
+
+  const row = (th: ThreadInfo) => (
+      <div key={th.id} className="group/t relative">
+      <button
+        onClick={() => { onSection(null); onOpen(th.id); }}
+        className={`relative block w-full truncate rounded-lg py-1.5 pl-3 pr-8 text-left text-sm ${
+          th.id === current ? "bg-[var(--panel-2)] text-[var(--fg)]" : "text-[var(--fg)]/80 hover:bg-[var(--panel)]"
+        }`}
+      >
+        {th.id === current && <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-[var(--accent)]" />}
+        {running.includes(th.id) ? (
+          <span className="mr-2 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent)] align-middle" title={t("working")} />
+        ) : openIds.includes(th.id) ? (
+          <span className="mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[var(--green)] align-middle" title={t("open in a pane")} />
+        ) : null}
+        {th.title}
+      </button>
+      <button onClick={() => onArchive(th.id)} title={t("Archive")} data-archive
+        className="absolute right-1.5 top-1/2 hidden -translate-y-1/2 rounded-md p-1 text-[var(--faint)] hover:bg-[var(--panel-2)] hover:text-[var(--fg)] group-hover/t:block">
+        <Icon name="archive" size={13} />
+      </button>
+      </div>
+  );
 
   return (
     <>
@@ -67,31 +95,21 @@ export function Sidebar({ threads, current, openIds, running, email, connected, 
           {groups.map(([g, items]) => (
             <div key={g} className="mt-3">
               <div className="px-3 pb-1 text-[10.5px] font-medium uppercase tracking-wider text-[var(--faint)]">{g}</div>
-              {items.map((th) => (
-                <div key={th.id} className="group/t relative">
-                <button
-                  onClick={() => { onSection(null); onOpen(th.id); }}
-                  className={`relative block w-full truncate rounded-lg py-1.5 pl-3 pr-8 text-left text-sm ${
-                    th.id === current ? "bg-[var(--panel-2)] text-[var(--fg)]" : "text-[var(--fg)]/80 hover:bg-[var(--panel)]"
-                  }`}
-                >
-                  {th.id === current && <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-[var(--accent)]" />}
-                  {running.includes(th.id) ? (
-                    <span className="mr-2 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent)] align-middle" title={t("working")} />
-                  ) : openIds.includes(th.id) ? (
-                    <span className="mr-2 inline-block h-1.5 w-1.5 rounded-full bg-[var(--green)] align-middle" title={t("open in a pane")} />
-                  ) : null}
-                  {th.title}
-                </button>
-                <button onClick={() => onArchive(th.id)} title={t("Archive")} data-archive
-                  className="absolute right-1.5 top-1/2 hidden -translate-y-1/2 rounded-md p-1 text-[var(--faint)] hover:bg-[var(--panel-2)] hover:text-[var(--fg)] group-hover/t:block">
-                  <Icon name="archive" size={13} />
-                </button>
-                </div>
-              ))}
+              {items.map(row)}
             </div>
           ))}
-          {threads.length === 0 && <p className="px-3 pt-4 text-sm text-[var(--faint)]">{t("Nothing here yet")}</p>}
+          {!threads.some((t) => !t.background) && <p className="px-3 pt-4 text-sm text-[var(--faint)]">{t("Nothing here yet")}</p>}
+          {background.length > 0 && (
+            <div className="mt-4" data-background>
+              <button onClick={() => { store.set("opencomma.showBackground", !showBg); setShowBg(!showBg); }} aria-expanded={bgOpen}
+                className="flex w-full items-center gap-1.5 rounded-lg px-3 py-1.5 text-left text-xs text-[var(--faint)] hover:bg-[var(--panel)] hover:text-[var(--fg)]">
+                <span className={`transition-transform ${bgOpen ? "rotate-90" : ""}`}>›</span>
+                {t("Background work")}
+                <span className="ml-auto tabular-nums">{background.length}</span>
+              </button>
+              {bgOpen && background.map(row)}
+            </div>
+          )}
         </nav>
 
         <SectionNav section={section} onSection={onSection} />

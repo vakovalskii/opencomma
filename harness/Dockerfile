@@ -24,7 +24,7 @@ COPY importers /opt/opencomma/importers
 COPY config.toml opencomma.rules AGENTS.md /opt/codex/
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 # ESM не смотрит в NODE_PATH: ws для моста ставим рядом с ним.
-RUN cd /opt/acp && npm init -y >/dev/null && npm install --no-audit --no-fund ws@8 && npm cache clean --force
+RUN cd /opt/acp && npm init -y >/dev/null && npm install --no-audit --no-fund ws@^8.23.4 && npm cache clean --force
 ENV CODEX_HOME=/home/codex/.codex
 USER codex
 WORKDIR /workspace

@@ -1,6 +1,7 @@
 // Russian translations: key is the English string as written in the code (with {placeholders}), value is Russian.
 const ru: Record<string, string> = {
   "Files": "Файлы",
+  "Background work": "Фоновая работа",
   "Actions": "Действия",
   "Network": "Сеть",
   "Sessions": "Сессии",
