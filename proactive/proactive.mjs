@@ -30,6 +30,18 @@ mkdirSync(join(DATA, "runs"), { recursive: true });
 if (!existsSync(jobsFile)) writeFileSync(jobsFile, readFileSync(join(here, "builtin-jobs.json")));
 const load = () => JSON.parse(readFileSync(jobsFile, "utf8"));
 const save = (j) => writeFileSync(jobsFile, JSON.stringify(j, null, 2));
+// Встроенные задачи обновляются с образом: текст, расписание по умолчанию и notify берём из builtin-jobs.json,
+// включённость и история запусков остаются пользовательскими. Свои задачи пользователя не трогаем.
+{
+  const builtin = JSON.parse(readFileSync(join(here, "builtin-jobs.json"), "utf8"));
+  const jobs = load();
+  for (const b of builtin) {
+    const j = jobs.find((x) => x.id === b.id);
+    if (!j) jobs.push(b);
+    else Object.assign(j, { prompt: b.prompt, notify: b.notify, builtin: true });
+  }
+  save(jobs);
+}
 
 // --- cron: "m h dom mon dow", поддержка *, */n, a-b, a,b ---
 function field(spec, v, min) {
