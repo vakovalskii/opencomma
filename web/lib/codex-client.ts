@@ -27,10 +27,11 @@ export class CodexClient {
       this.pending.clear();
       this.onClose();
     };
+    const hung = setTimeout(() => ws.close(), 10_000); // сервер принял соединение и молчит: пробуем заново
     await new Promise<void>((resolve, reject) => {
       ws.onopen = () => resolve();
       ws.onerror = () => reject(new Error("websocket error"));
-    });
+    }).finally(() => clearTimeout(hung));
     ws.onmessage = (e) => this.dispatch(JSON.parse(String(e.data)));
     await this.request("initialize", {
       clientInfo: { name: "opencomma-web", title: "OpenComma", version: "0.1.0" },
