@@ -1,7 +1,8 @@
 # Контейнер сам является песочницей (нет root, нет сети кроме egress, нет docker-сокета),
 # поэтому внутренний sandbox codex не дублируем: в docker без привилегий он всё равно не поднимается.
 sandbox_mode = "danger-full-access"
-approval_policy = "on-request"
+# Подтверждений по шагам нет: агент работает сам, рамки задают контейнер, egress и лимит хода 2 ч.
+approval_policy = "never"
 
 [shell_environment_policy]
 inherit = "core"

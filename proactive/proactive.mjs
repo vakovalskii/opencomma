@@ -20,7 +20,9 @@ const DATA = process.env.PROACTIVE_DATA ?? "/data/proactive";
 const USER = process.env.OPENCOMMA_USER ?? "me";
 const ACP_URL = (process.env.ACP_URL_TEMPLATE ?? "ws://harness-{user}:4600").replace("{user}", USER);
 const TOKEN_FILE = process.env.ACP_TOKEN_FILE ?? `/run/secrets/tokens/${USER}.token`;
-const TURN_TIMEOUT_MS = Number(process.env.TURN_TIMEOUT_MS ?? 20 * 60_000);
+// Один ход агента — не дольше 2 часов, даже если в env поставили больше.
+const TURN_CAP_MS = 2 * 60 * 60_000;
+const TURN_TIMEOUT_MS = Math.min(Number(process.env.TURN_TIMEOUT_MS ?? TURN_CAP_MS), TURN_CAP_MS);
 const jobsFile = join(DATA, "jobs.json");
 
 mkdirSync(join(DATA, "runs"), { recursive: true });

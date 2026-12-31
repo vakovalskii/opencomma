@@ -102,7 +102,14 @@ export default function DotPage() {
       localStorage.setItem(THREAD_KEY, r.thread.id);
     }
     await c.request("turn/start", { threadId: thread.current, input: items, model: sel?.model, effort: sel?.effort })
-      .then((r: any) => { turn.current = r?.turn?.id ?? null; }, () => setBusy(false));
+      .then((r: any) => {
+        const id = r?.turn?.id ?? null;
+        turn.current = id;
+        // Лимит одного хода — 2 часа: дальше прерываем, чтобы агент не крутился бесконечно.
+        if (id) setTimeout(() => {
+          if (turn.current === id) c.request("turn/interrupt", { threadId: thread.current, turnId: id }).catch(() => {});
+        }, 2 * 60 * 60_000);
+      }, () => setBusy(false));
   };
 
   const feed = [...msgs.map((m, i) => ({ ...m, at: m.at || i })), ...bg].sort((a, b) => a.at - b.at);
