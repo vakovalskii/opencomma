@@ -143,7 +143,7 @@ export default function DotPage() {
     return () => { clearInterval(t); c.close(); };
   }, []);
 
-  useEffect(() => bottom.current?.scrollIntoView({ behavior: "smooth" }), [msgs.length, bg.length]);
+  useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs.length, bg.length]);
 
   const send = async () => {
     const text = input.trim();
