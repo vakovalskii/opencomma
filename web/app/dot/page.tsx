@@ -9,7 +9,7 @@ import { TwoFactor, ProxyTab } from "@/components/settings";
 
 type Kind = "text" | "cmd" | "file" | "web" | "image" | "plan" | "tool" | "attach";
 type Msg = { id: string; role: "user" | "dot" | "background"; text: string; at: number; job?: string; kind?: Kind; img?: string; meta?: string };
-type Section = "dot" | "space" | "connectors" | "jobs" | "proxy" | "browser";
+type Section = "dot" | "space" | "connectors" | "jobs" | "reports" | "proxy" | "browser";
 const THREAD_KEY = "opencomma.dot.thread";
 
 function pickModel(list: any[]): { model: string; effort: string | null } | null {
@@ -63,8 +63,8 @@ export default function DotPage() {
   const session = authClient.useSession();
   const user = session.data?.user as { email?: string; twoFactorEnabled?: boolean } | undefined;
   const [later, setLater] = useState(true);
-  useEffect(() => setLater(Number(localStorage.getItem("opencomma.2fa.later") ?? 0) > Date.now()), []);
-  const ask2fa = false; // 2FA включается в настройках, окном не навязываем
+  // 2FA не навязываем окном: включается в настройках.
+  const ask2fa = false && !!user && !later;
   const [busy, setBusy] = useState(false);
   const [sel, setSel] = useState<{ model: string; effort: string | null } | null>(null);
   const client = useRef<CodexClient | null>(null);
@@ -210,7 +210,7 @@ export default function DotPage() {
   };
 
   const feed = [...msgs.map((m, i) => ({ ...m, at: m.at || i })), ...bg.filter((b: any) => b.job === "morning")].sort((a, b) => a.at - b.at);
-  const nav: [Section, string][] = [["dot", "Чат"], ["space", "Пространство"], ["connectors", "Подключения"], ["jobs", "Фоновые задачи"], ["browser", "Браузер"], ["proxy", "Прокси"]];
+  const nav: [Section, string][] = [["dot", "Чат"], ["space", "Пространство"], ["connectors", "Подключения"], ["reports", "Отчёты агента"], ["jobs", "Фоновые задачи"], ["browser", "Браузер"], ["proxy", "Прокси"]];
 
   return (
     <div className="flex h-screen bg-[#0d0d0d] text-[#ececec]">
@@ -272,6 +272,18 @@ export default function DotPage() {
               </div>
             </div>
           </>
+        )}
+        {section === "reports" && (
+          <div className="mx-auto max-w-3xl w-full px-6 py-8 overflow-y-auto">
+            <h1 className="text-xl font-semibold mb-4">Отчёты агента</h1>
+            {!bg.length && <div className="text-sm text-white/50">Фоновые задачи пока ничего не написали.</div>}
+            {[...bg].sort((a, b) => b.at - a.at).map((b: any) => (
+              <details key={b.id} className="rounded-xl bg-[#1f1f1f] p-4 mb-3">
+                <summary className="cursor-pointer text-sm"><b>{b.job}</b> <span className="text-white/40">· {b.at ? new Date(b.at).toLocaleString("ru-RU") : ""}</span></summary>
+                <div className="mt-3 whitespace-pre-wrap text-sm text-white/80">{b.text}</div>
+              </details>
+            ))}
+          </div>
         )}
         {section === "jobs" && (
           <div className="mx-auto max-w-3xl w-full px-6 py-8">
