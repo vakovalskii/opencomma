@@ -9,7 +9,8 @@
     "id": "sources",
     "cron": "0 8,20 * * *",
     "enabled": true,
-    "prompt": "Подтяни источники: если задан BITRIX24_WEBHOOK — node /opt/opencomma/importers/bitrix24.mjs. Новые файлы в /workspace/inbox/chatgpt/*.json и /workspace/inbox/telegram/*.json прогони через chatgpt-export.mjs и telegram-export.mjs, обработанные перенеси в /workspace/inbox/done/. Если поднят браузер (CDP на $CDP_URL) и в нём открыт web.telegram.org — прочитай непрочитанные диалоги и сохрани в /workspace/sources/telegram-live/. Ничего не отправляй от имени пользователя."
+    "prompt": "Подтяни источники: если задан BITRIX24_WEBHOOK — node /opt/opencomma/importers/bitrix24.mjs. Новые файлы в /workspace/inbox/chatgpt/*.json и /workspace/inbox/telegram/*.json прогони через chatgpt-export.mjs и telegram-export.mjs, обработанные перенеси в /workspace/inbox/done/. Если поднят браузер (CDP на $CDP_URL) и в нём открыт web.telegram.org — прочитай непрочитанные диалоги и сохрани в /workspace/sources/telegram-live/. Если новых данных нет, ничего не записывай ни в день, ни в инбокс и ответь «Нового нет». Ничего не отправляй от имени пользователя.",
+    "notify": true
   },
   {
     "id": "observe",

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ProxyTab } from "./settings";
 import { Icon, type IconName } from "./icons";
 
-export type Section = "space" | "connectors" | "jobs" | "reports" | "browser" | "proxy";
+export type Section = "space" | "connectors" | "jobs" | "reports" | "browser" | "proxy" | "notifications";
 type Request = (method: string, params: unknown) => Promise<any>;
 
 export const SECTIONS: [Section, string, IconName][] = [

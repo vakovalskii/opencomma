@@ -3,10 +3,10 @@
 import type { ThreadMessageLike } from "@assistant-ui/react";
 import { t as tr } from "./i18n";
 
-export type ToolKind = "shell" | "read" | "search" | "list" | "patch" | "mcp" | "web" | "tool" | "agent";
+export type ToolKind = "shell" | "read" | "search" | "list" | "patch" | "mcp" | "web" | "tool" | "agent" | "steer";
 export type WebLink = { title: string; url: string | null; domain: string | null; snippet: string | null };
 export type FileEdit = { path: string; kind: "add" | "delete" | "update"; diff: string };
-export type ToolArgs = { kind: ToolKind; title: string; durationMs: number | null; diff: boolean; verb?: string; links?: WebLink[]; files?: FileEdit[]; expand?: boolean };
+export type ToolArgs = { kind: ToolKind; title: string; durationMs: number | null; diff: boolean; verb?: string; links?: WebLink[]; files?: FileEdit[]; expand?: boolean; images?: string[] };
 
 export type Part =
   | { type: "text"; itemId: string; text: string }
@@ -28,7 +28,7 @@ export function actionsOf(messages: Msg[], seen: Record<string, number>): Action
   const out: Action[] = [];
   for (const m of messages)
     for (const p of m.parts)
-      if (p.type === "tool-call")
+      if (p.type === "tool-call" && p.args.kind !== "steer")
         out.push({
           id: p.itemId,
           kind: p.args.kind,
@@ -199,12 +199,27 @@ export function userParts(item: any): Part[] {
   return [...images, ...(text || !images.length ? [{ type: "text" as const, itemId: item.id, text }] : [])];
 }
 
+// Сообщение, дописанное в уже идущий ход (turn/steer), живёт внутри ответа на своём месте, а не отдельным сообщением:
+// ход один, и второе «u-<ход>» сломало бы порядок и id. Пока codex его не подхватил, result пустой — «в очереди».
+export const STEER = "steer-";
+export function steerPart(id: string, text: string, images: string[], delivered: boolean): Part {
+  const p = tool({ id }, "steer", text, { argsText: "", result: delivered ? "ok" : undefined });
+  if (p.type === "tool-call") p.args = { ...p.args, images };
+  return p;
+}
+export const steerFromItem = (item: any) =>
+  steerPart(item.clientId ?? item.id, userText(item), (item.content ?? []).filter((c: any) => c.type === "localImage").map((c: any) => c.path), true);
+export const isQueued = (p: Part): p is Part & { type: "tool-call" } => p.type === "tool-call" && p.args.kind === "steer" && p.result === undefined;
+
 export function turnsToMessages(turns: any[], meta: (turnId: string) => TurnMeta): Msg[] {
   const out: Msg[] = [];
   for (const turn of turns) {
     const parts: Part[] = [];
+    let asked = false;
     for (const item of turn.items ?? []) {
-      if (item.type === "userMessage") {
+      if (item.type === "userMessage" && asked) parts.push(steerFromItem(item));
+      else if (item.type === "userMessage") {
+        asked = true;
         out.push({ id: `u-${turn.id}`, role: "user", turnId: turn.id, parts: userParts(item) });
       } else {
         const p = itemToPart(item);

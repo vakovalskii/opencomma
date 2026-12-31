@@ -62,6 +62,8 @@ const ru: Record<string, string> = {
   "Sign out": "Выйти",
   "letters, digits, space, . _ -": "буквы, цифры, пробел, . _ -",
   "failed": "не получилось",
+  "queued, the agent will pick it up at its next step": "в очереди, агент прочитает на следующем шаге",
+  "Add while the agent works…": "Дописать, пока агент работает…",
   "New chat in folder": "Новый чат в папке",
   "loading folders…": "читаю папки…",
   "new folder": "новая папка",

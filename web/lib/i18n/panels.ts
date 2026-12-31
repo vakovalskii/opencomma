@@ -1,6 +1,15 @@
 // Russian translations: key is the English string as written in the code (with {placeholders}), value is Russian.
 const ru: Record<string, string> = {
   "Files": "Файлы",
+  "Notifications": "Уведомления",
+  "new": "новое",
+  "Discuss in chat": "Обсудить в чате",
+  "Done, dismiss": "Готово, убрать",
+  "Agent suggests": "Агент предлагает",
+  "What the agent found out": "Что агент узнал",
+  "All quiet. When the agent finds something or wants to suggest something, it will show up here.": "Пока тихо. Когда агент что-то найдёт или захочет предложить, это появится здесь.",
+  "About your suggestion “{title}” ({path}):": "По твоему предложению «{title}» ({path}):",
+  "About your message “{title}”:": "По твоему сообщению «{title}»:",
   "Background work": "Фоновая работа",
   "Actions": "Действия",
   "Network": "Сеть",

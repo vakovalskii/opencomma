@@ -12,7 +12,7 @@ import {
   type AppendMessage,
 } from "@assistant-ui/react";
 import type { ServerRequest } from "@/lib/codex-client";
-import { isDrawing, actionsOf, changedFiles, itemToPart, toThreadMessage, turnsToMessages, userParts, userText, type Action, type ChangedFile, type Msg, type Part, type TurnMeta } from "@/lib/messages";
+import { STEER, isDrawing, isQueued, steerFromItem, steerPart, actionsOf, changedFiles, itemToPart, toThreadMessage, turnsToMessages, userParts, userText, type Action, type ChangedFile, type Msg, type Part, type TurnMeta } from "@/lib/messages";
 import { t } from "@/lib/i18n";
 import { COMMANDS, INIT_PROMPT, parse, suggest, type SlashCommand } from "@/lib/slash";
 import { store } from "@/lib/store";
@@ -26,7 +26,9 @@ import { StatusBar, type RateLimits, type TokenUsage } from "./status-bar";
 
 export const CWD = "/workspace";
 
-export type PaneCommand = { type: "open"; threadId: string; n: number } | { type: "new"; cwd: string; n: number };
+const turnInput = (text: string, imgs: string[]) => [...imgs.map((path) => ({ type: "localImage", path })), ...(text ? [{ type: "text", text, text_elements: [] }] : [])];
+
+export type PaneCommand = { type: "open"; threadId: string; n: number } | { type: "new"; cwd: string; text?: string; n: number };
 export type PaneHandle = {
   threadId: () => string | null;
   notify: (method: string, p: any) => void;
@@ -95,9 +97,13 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
   const [threadId, setThreadId] = useState<string | null>(null);
   const threadIdRef = useRef<string | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
   // Команды shell этого чата — по ним поповер в статус-баре отмечает, какие скиллы и CLI агент реально использовал.
   const commands = useMemo(() => messages.flatMap((m) => m.parts.flatMap((p) => (p.type === "tool-call" && p.argsText ? [p.argsText] : []))), [messages]);
   const [turnId, setTurnId] = useState<string | null>(null);
+  const turnIdRef = useRef<string | null>(null);
+  turnIdRef.current = turnId;
   const finished = useRef(new Set<string>());
   const [approvals, setApprovals] = useState<ServerRequest[]>([]);
   const [sel, setSel] = useState<Selection | null>(null);
@@ -203,6 +209,11 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
         break;
       case "item/started":
       case "item/completed": {
+        if (p.item.type === "userMessage" && p.item.clientId?.startsWith(STEER)) {
+          delivered.current.add(p.item.clientId);
+          updatePart(p.turnId, p.item.clientId, () => steerFromItem(p.item));
+          break;
+        }
         if (p.item.type === "userMessage") {
           ensureTurn(p.turnId, userParts(p.item));
           break;
@@ -235,6 +246,7 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
         break;
       case "turn/completed":
         finished.current.add(p.turn.id);
+        returnQueued.current(p.turn.id);
         setTurnId((t) => (t === p.turn.id ? null : t));
         setMessages((ms) => ms.map((m) => (m.id === `a-${p.turn.id}` ? { ...m, running: false, parts: m.parts.filter((x) => !isDrawing(x)) } : m)));
         // Live turns: measured in the browser from the same point as TTFT, otherwise TTFT can exceed the total
@@ -298,12 +310,22 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
     setCtx({ cwd, branch: null });
   }, []);
 
+  // Черновик в поле ввода от рабочей области; runtime создаётся ниже, поэтому через ref.
+  const returnQueued = useRef<(turnId: string) => void>(() => {});
+  const delivered = useRef(new Set<string>()); // codex прочитал; ref, а не messages: события приходят раньше рендера
+  const sending = useRef(new Set<string>()); // дописанное, на которое codex ещё не ответил
+  const sentUrls = useRef<Record<string, string>>({}); // превью отправленных фото: вернуть, если сообщение не ушло
+  const presetText = useRef<(text: string) => void>(() => {});
+
   // Команды от рабочей области (открыть тред из сайдбара, новый чат в папке) — когда есть связь.
   useEffect(() => {
     if (!command || !connected || command.n === done.current) return;
     done.current = command.n;
     if (command.type === "open") openThread(command.threadId);
-    else newThread(command.cwd);
+    else {
+      newThread(command.cwd);
+      if (command.text) presetText.current(command.text);
+    }
   }, [command, connected, openThread, newThread]);
 
   useEffect(() => {
@@ -323,6 +345,42 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
   const [editing, setEditing] = useState<string | null>(null); // data: URL картинки в редакторе
   const pasteToken = (p: { n: number; lines: number }) => `[Pasted text #${p.n} +${p.lines} lines]`;
 
+  presetText.current = (text) => runtime.thread.composer.setText(text);
+
+  // Ход закончился (или его остановили), а дописанное codex так и не прочитал: возвращаем текст в поле ввода, а не теряем.
+  returnQueued.current = (tId) => {
+    const lost = messagesRef.current.find((m) => m.id === `a-${tId}`)?.parts.filter(isQueued).filter((p) => !sending.current.has(p.itemId) && !delivered.current.has(p.itemId)) ?? [];
+    if (!lost.length) return;
+    setMessages((ms) => ms.map((m) => (m.id === `a-${tId}` ? { ...m, parts: m.parts.filter((p) => !lost.some((l) => l.itemId === p.itemId)) } : m)));
+    const c = runtime.thread.composer;
+    c.setText([...lost.map((p) => p.args.title), c.getState().text].filter(Boolean).join("\n"));
+    setImages((is) => [...lost.flatMap((p) => (p.args.images ?? []).map((path) => ({ path, url: sentUrls.current[path] ?? "" }))), ...is]);
+  };
+
+  // Сообщение во время работы агента (turn/steer). false — хода уже нет, значит это обычное новое сообщение.
+  const steer = async (text: string, imgs: string[]): Promise<boolean> => {
+    const tid = threadIdRef.current;
+    const turn = turnIdRef.current;
+    if (!tid || !turn) return false;
+    const id = `${STEER}${crypto.randomUUID()}`;
+    sending.current.add(id);
+    updatePart(turn, id, () => steerPart(id, text, imgs, false));
+    toBottom();
+    try {
+      await api.request("turn/steer", { threadId: tid, expectedTurnId: turn, clientUserMessageId: id, input: turnInput(text, imgs) });
+      sending.current.delete(id);
+      if (finished.current.has(turn)) setTimeout(() => returnQueued.current(turn)); // ход кончился, пока шёл ответ
+      return true;
+    } catch (e) {
+      sending.current.delete(id);
+      setMessages((ms) => ms.map((m) => (m.id === `a-${turn}` ? { ...m, parts: m.parts.filter((p) => p.itemId !== id) } : m)));
+      // Ход мог только что закончиться: ждём событие о конце и отправляем обычным сообщением. Иначе причина уходит в чат, текст — в поле.
+      for (let i = 0; i < 15 && !finished.current.has(turn); i++) await new Promise((r) => setTimeout(r, 200));
+      if (finished.current.has(turn)) return false;
+      throw e;
+    }
+  };
+
   const startTurn = async (typed: string) => {
     // Токены вставок → полный текст; картинки уходят отдельными localImage.
     const text = pastes.reduce((acc, p) => acc.replace(pasteToken(p), p.text), typed);
@@ -331,9 +389,20 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
     const sent = imagesRef.current;
     const imgs = sent.map((i) => i.path);
     if (!text && !imgs.length) return;
+    for (const i of sent) sentUrls.current[i.path] = i.url;
     setPastes([]);
     setImages([]);
     const parts = (itemId: string): Part[] => [...imgs.map((path, i) => ({ type: "image" as const, itemId: `${itemId}-img${i}`, path })), ...(text ? [{ type: "text" as const, itemId, text }] : [])];
+    if (turnIdRef.current) {
+      try {
+        if (await steer(text, imgs)) return;
+      } catch (e: any) {
+        runtime.thread.composer.setText(typed);
+        setImages((is) => [...sent, ...is]);
+        setPastes(pastes);
+        return notice(t("Message not sent: {error}", { error: e?.message ?? String(e) }));
+      }
+    }
     // Пузырь сообщения сразу, не дожидаясь thread/start и turn/start (в новом чате это секунды); ensureTurn заменит его настоящим.
     setMessages((ms) => [...ms.filter((m) => m.id !== "u-pending" && m.id !== "notice"), { id: "u-pending", role: "user", turnId: "", parts: parts("u-pending") }]);
     toBottom();
@@ -359,7 +428,7 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
     const startedAt = Date.now();
     const res = await api.request("turn/start", {
       threadId: tid,
-      input: [...imgs.map((path) => ({ type: "localImage", path })), ...(text ? [{ type: "text", text, text_elements: [] }] : [])],
+      input: turnInput(text, imgs),
       model: s?.model,
       effort: s?.effort || null,
     });
@@ -611,6 +680,12 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
   }); }, [runtime]);
   const hints = hintsOff ? null : suggest(draft);
   const complete = (c: SlashCommand) => runtime.thread.composer.setText(`/${c.name}${c.args ? " " : ""}`);
+  const sendNow = () => {
+    const text = runtime.thread.composer.getState().text.trim();
+    if (!text && !images.length && !uploading) return;
+    runtime.thread.composer.setText("");
+    void startTurn(text);
+  };
   const onComposerKey = (e: React.KeyboardEvent) => {
     // A finished command goes straight to runCommand, also while a turn is running (the composer would not send then).
     if (e.key === "Enter" && !e.shiftKey && !images.length && (draft.startsWith("!") ? draft.trim().length > 1 : !!parse(draft)) && !(hints && draft.slice(1) !== hints[hint]?.name)) {
@@ -618,6 +693,12 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
       const text = draft.trim();
       runtime.thread.composer.setText("");
       void runCommand(text);
+      return;
+    }
+    // Агент работает: штатное поле assistant-ui отправку блокирует, поэтому дописываем в ход сами.
+    if (running && !hints && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      sendNow();
       return;
     }
     if (!hints) return;
@@ -687,7 +768,7 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
           onPaste={onPaste}
           onKeyDown={onComposerKey}
           autoFocus={active}
-          placeholder={connected ? t("What should we do?") : t("No connection to codex…")}
+          placeholder={connected ? (running ? t("Add while the agent works…") : t("What should we do?")) : t("No connection to codex…")}
           className={`${compact ? "max-h-40 min-h-9" : "max-h-60 min-h-11"} w-full resize-none bg-transparent px-2.5 py-2 leading-relaxed outline-none placeholder:text-[var(--faint)]`}
         />
         <div className="flex items-center gap-2 px-1">
@@ -723,6 +804,11 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
             )}
           </ThreadPrimitive.If>
           <ThreadPrimitive.If running>
+            {(draft.trim() || images.length > 0 || uploading > 0) && (
+              <button type="button" onClick={sendNow} title={t("Send")} aria-label={t("Send")} data-send-steer className={sendButton}>
+                <Icon name="arrowUp" size={18} strokeWidth={2.25} />
+              </button>
+            )}
             <ComposerPrimitive.Cancel className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-[var(--accent)]/50 text-[var(--accent)]" title={t("Stop")}>
               <Icon name="stop" size={14} fill="currentColor" />
             </ComposerPrimitive.Cancel>

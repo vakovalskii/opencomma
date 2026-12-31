@@ -137,9 +137,28 @@ const toolLook: Record<ToolArgs["kind"], { icon: IconName; label: string; tint: 
   web: { icon: "globe", label: "Web", tint: "var(--yellow)" },
   tool: { icon: "wrench", label: "Tool", tint: "var(--pink)" },
   agent: { icon: "sparkle", label: "Agent", tint: "var(--teal)" },
+  steer: { icon: "arrowUp", label: "Steer", tint: "var(--accent)" },
 };
 
-function ToolCard({ args, argsText, result, isError }: ToolCallMessagePartProps) {
+// Сообщение, отправленное во время работы агента: справа, как обычное сообщение человека.
+function SteerBubble({ text, images, queued }: { text: string; images: string[]; queued: boolean }) {
+  return (
+    <div className="flex flex-col items-end gap-1" data-steer={queued ? "queued" : "delivered"}>
+      <div className={`max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[var(--panel-2)] px-4 py-2.5 leading-relaxed ${queued ? "opacity-60" : ""}`}>
+        {images.map((p) => <UserImage key={p} image={p} />)}
+        {text}
+      </div>
+      {queued && <span className="text-xs text-[var(--faint)]">{t("queued, the agent will pick it up at its next step")}</span>}
+    </div>
+  );
+}
+
+function ToolCard(props: ToolCallMessagePartProps) {
+  const a = props.args as unknown as ToolArgs;
+  return a.kind === "steer" ? <SteerBubble text={a.title} images={a.images ?? []} queued={props.result === undefined} /> : <ToolCallCard {...props} />;
+}
+
+function ToolCallCard({ args, argsText, result, isError }: ToolCallMessagePartProps) {
   const a = args as unknown as ToolArgs;
   const [open, setOpen] = useState(a.expand === true);
   const look = toolLook[a.kind] ?? toolLook.tool;

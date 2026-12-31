@@ -16,6 +16,7 @@ import { CWD, Pane, type PaneCommand, type PaneHandle, type PaneState } from "./
 import { Settings, type LoginEvent } from "./settings";
 import { Sidebar, type ThreadInfo } from "./sidebar";
 import { backgroundJob } from "@/lib/background";
+import { Bell, NotificationsView, useNotifications, type Notice } from "./notifications";
 import { SectionView, type Section } from "./sections";
 import type { RateLimits } from "./status-bar";
 
@@ -83,7 +84,9 @@ function Workspace({ email }: { email: string }) {
   const request = useCallback((method: string, params: unknown) => client.current!.request(method, params), []);
   const api = useMemo(() => ({ request, respond: (id: number | string, result: unknown) => client.current!.respond(id, result) }), [request]);
 
-  type NewCommand = { type: "open"; threadId: string } | { type: "new"; cwd: string };
+  const notifications = useNotifications(request, connected);
+
+  type NewCommand = { type: "open"; threadId: string } | { type: "new"; cwd: string; text?: string };
   const command = (pane: number, c: NewCommand) =>
     setCommands((cs) => cs.map((x, i) => (i === pane ? ({ ...c, n: ++counter.current } as PaneCommand) : x)));
 
@@ -318,6 +321,12 @@ function Workspace({ email }: { email: string }) {
     command(activePane, { type: "new", cwd });
   };
 
+  // Уведомление → новый чат с черновиком: человек дописывает, что сделать, и отправляет сам.
+  const discuss = (n: Notice) => {
+    setSection(null);
+    command(activePane, { type: "new", cwd: CWD, text: `${n.path ? t("About your suggestion “{title}” ({path}):", { title: n.title, path: n.path }) : t("About your message “{title}”:", { title: n.title })} ` });
+  };
+
   const closePane = (i: number) => {
     command(i, { type: "new", cwd: CWD });
     const rest = visible.filter((v) => v !== i);
@@ -469,6 +478,7 @@ function Workspace({ email }: { email: string }) {
             </div>
           )}
           <span className="flex-1" />
+          <Bell unread={notifications.unread} active={section === "notifications"} onClick={() => setSection(section === "notifications" ? null : "notifications")} />
           <div className="flex items-center rounded-lg bg-[var(--panel)] p-0.5" title={t("Chats on screen")}>
             {([1, 2, 4] as const).map((l) => (
               <button key={l} onClick={() => switchLayout(l)}
@@ -490,7 +500,7 @@ function Workspace({ email }: { email: string }) {
           </button>
         </div>
 
-        {section && <SectionView section={section} request={request} />}
+        {section === "notifications" ? <NotificationsView data={notifications} onDiscuss={discuss} /> : section && <SectionView section={section} request={request} />}
         <div ref={gridRef} className={`relative ${section ? "hidden" : "grid"} min-h-0 flex-1`} style={gridStyle}>
           {layout !== 1 && (
             <div onPointerDown={startResize("col")} onDoubleClick={() => setCol(0.5)} data-splitter="col" title={t("Drag to resize width; double-click to split evenly")}

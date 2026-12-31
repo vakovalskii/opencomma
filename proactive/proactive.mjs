@@ -51,7 +51,7 @@ export function agentJobs() {
   const jobs = load();
   for (const b of builtin) {
     const j = jobs.find((x) => x.id === b.id);
-    if (!j) jobs.push(b);
+    if (!j) jobs.push({ ...b, builtin: true });
     else Object.assign(j, { prompt: b.prompt, notify: b.notify, cron: b.cron, builtin: true });
   }
   save(jobs);
@@ -78,7 +78,7 @@ export function acpTurn(prompt, { cwd = "/workspace" } = {}) {
   return new Promise((resolve, reject) => {
     const token = readFileSync(TOKEN_FILE, "utf8").trim();
     const ws = new WebSocket(ACP_URL, { headers: { Authorization: `Bearer ${token}` } });
-    let id = 0, text = "", sessionId;
+    let id = 0, text = "", fresh = true, sessionId;
     const pending = new Map();
     const call = (method, params) => new Promise((res, rej) => {
       const n = ++id;
@@ -92,8 +92,11 @@ export function acpTurn(prompt, { cwd = "/workspace" } = {}) {
         const p = pending.get(msg.id); pending.delete(msg.id);
         msg.error ? p.rej(new Error(msg.error.message)) : p.res(msg.result);
       } else if (msg.method === "session/update") {
+        // Только основной тред (подагенты шлют свои куски) и только текст после последнего инструмента: это и есть ответ.
+        if (msg.params?.sessionId !== sessionId) return;
         const u = msg.params?.update;
-        if (u?.sessionUpdate === "agent_message_chunk" && u.content?.type === "text") text += u.content.text;
+        if (u?.sessionUpdate === "tool_call") fresh = true;
+        if (u?.sessionUpdate === "agent_message_chunk" && u.content?.type === "text") { text = fresh ? u.content.text : text + u.content.text; fresh = false; }
       } else if (msg.method === "session/request_permission" && msg.id !== undefined) {
         // Без человека: только то, что разрешено один раз и не «навсегда»; иначе отказ — агент спросит в инбоксе.
         const opts = msg.params?.options ?? [];
@@ -126,16 +129,19 @@ async function runJob(job) {
     const r = await acpTurn(`${PREAMBLE}\n\n# Задача «${job.id}»\n\n${job.prompt}`);
     out = { ok: true, ...r };
   } catch (e) { out = { ok: false, text: String(e.message ?? e) }; }
+  // «Нового нет» человека не касается: ни в колокольчик приложения, ни в мессенджер. Свои задачи показываем всегда.
+  const quiet = out.ok && /^[^\p{L}]*нового нет/iu.test(out.text);
+  const show = out.ok && !quiet && (job.notify || !job.builtin);
   const dir = join(DATA, "runs", job.id);
   mkdirSync(dir, { recursive: true });
   const file = join(dir, `${started.toISOString().replace(/[:.]/g, "-")}.md`);
-  writeFileSync(file, `# ${job.id} — ${started.toISOString()} — ${out.ok ? "ok" : "error"}\n\n${out.text}\n`);
+  writeFileSync(file, `# ${job.id} — ${started.toISOString()} — ${out.ok ? (show ? "ok · notify" : "ok") : "error"}\n\n${out.text}\n`);
   const jobs = load();
   const j = jobs.find((x) => x.id === job.id);
   if (j) { j.last = { at: started.toISOString(), ok: out.ok, file }; save(jobs); }
   else if (job.agent) { const f = join(DATA, "agent-last.json"); let m = {}; try { m = JSON.parse(readFileSync(f, "utf8")); } catch {} m[job.id] = { at: started.toISOString(), ok: out.ok, file }; writeFileSync(f, JSON.stringify(m, null, 2)); }
   // В мессенджер — задачи с notify: true (утренняя сводка, наблюдения) и любые ошибки.
-  if (channels().length && (job.notify || !out.ok))
+  if (channels().length && ((job.notify && !quiet) || !out.ok))
     await notify(`OpenComma · ${job.id}${out.ok ? "" : " · ошибка"}`, out.text.trim() || "(пусто)").catch(() => {});
   return out;
 }

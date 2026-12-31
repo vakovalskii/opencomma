@@ -23,6 +23,7 @@ const kindLook: Record<ToolKind, { label: string; color: string }> = {
   web: { label: "web", color: "var(--teal)" },
   tool: { label: "tool", color: "var(--muted)" },
   agent: { label: "agents", color: "var(--teal)" },
+  steer: { label: "steer", color: "var(--accent)" },
 };
 
 const SIDE_DEFAULT = 480;
