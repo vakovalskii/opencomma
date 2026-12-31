@@ -15,6 +15,7 @@ export async function GET(req: Request) {
   const jobs = JSON.parse(readFileSync(join(root, "jobs.json"), "utf8"));
   const runs: { job: string; at: string; text: string }[] = [];
   for (const j of jobs) {
+    if (!/^[\w-]{1,64}$/.test(String(j.id))) continue;
     const dir = join(root, "runs", j.id);
     if (!existsSync(dir)) continue;
     for (const f of readdirSync(dir).sort().slice(-5))

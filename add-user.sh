@@ -15,7 +15,7 @@ mkdir -p secrets/tokens && chmod 700 secrets
 openssl rand -hex 32 > "secrets/tokens/$U.token"
 chmod 644 "secrets/tokens/$U.token"
 mkdir -p secrets/integrations && openssl rand -hex 32 > "secrets/integrations/$U.token" && chmod 644 "secrets/integrations/$U.token"   # для opencomma-acp (IDE, bb, Orca)   # читает uid 1000 внутри контейнера; доступ к каталогу закрыт chmod 700
-if [ "$ADMIN" = "--admin" ]; then mount='      - ./web:/workspace/paddock-web'; else mount=''; fi
+if [ "$ADMIN" = "--admin" ]; then mount='      - ./web:/workspace/paddock-web:ro   # только чтение: правка морды агентом = захват всех пользователей'; else mount=''; fi
 sed -e "s/__USER__/$U/g" -e "s|      # __ADMIN_MOUNT__|$mount|" users/_template.yml | grep -v '^$' > "users/$U.yml"
 
 files="docker-compose.yml"

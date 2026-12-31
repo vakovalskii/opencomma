@@ -106,7 +106,15 @@ export default function DotPage() {
       await c.connect();
       const list = await c.request("model/list", {});
       setSel(pickModel(list.data));
-      const saved = localStorage.getItem(THREAD_KEY);
+      // Номер треда браузер помнит по домену; на новом домене или устройстве берём разговор с сервера:
+      // тред с именем «OpenComma», иначе самый свежий.
+      let saved = localStorage.getItem(THREAD_KEY);
+      if (!saved) {
+        const l = await c.request("thread/list", { limit: 30 }).catch(() => null);
+        const ts: any[] = l?.data ?? [];
+        saved = (ts.find((x) => x.name === "OpenComma") ?? ts[0])?.id ?? null;
+        if (saved) localStorage.setItem(THREAD_KEY, saved);
+      }
       if (saved) {
         try {
           await c.request("thread/resume", { threadId: saved });
@@ -172,6 +180,7 @@ export default function DotPage() {
       const r = await c.request("thread/start", { cwd: "/workspace", model: sel?.model });
       thread.current = r.thread.id;
       localStorage.setItem(THREAD_KEY, r.thread.id);
+      c.request("thread/name/set", { threadId: r.thread.id, name: "OpenComma" }).catch(() => {});
     }
     await c.request("turn/start", { threadId: thread.current, input: items, model: sel?.model, effort: sel?.effort })
       .then((r: any) => {

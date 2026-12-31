@@ -2,6 +2,7 @@
 // Токены пользователей браузер не видит никогда.
 import { createServer, request as httpRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from "node:http";
 import { connect as netConnect } from "node:net";
+import { lookup } from "node:dns/promises";
 import { readFileSync, readdirSync } from "node:fs";
 import { timingSafeEqual } from "node:crypto";
 import next from "next";
@@ -33,10 +34,17 @@ async function sessionUser(h: IncomingHttpHeaders): Promise<string | null> {
   const s = await auth.api.getSession({ headers: toHeaders(h) }).catch(() => null);
   return s ? codexUserOf(s.user.email) : null;
 }
+// В контейнер браузера (самая недоверенная часть) не отдаём ни сессию морды, ни токены.
+function browserHeaders(h: IncomingHttpHeaders): IncomingHttpHeaders {
+  const { cookie, authorization, ...rest } = h;
+  for (const k of Object.keys(rest)) if (k.startsWith("x-forwarded-")) delete rest[k];
+  return { ...rest, host: "browser" };
+}
 async function proxyBrowser(req: IncomingMessage, res: ServerResponse) {
   const user = await sessionUser(req.headers);
   if (!user) { res.writeHead(302, { location: "/login" }); return res.end(); }
-  const up = httpRequest({ host: browserHost.replace("{user}", user), port: 3000, method: req.method, path: req.url, headers: { ...req.headers, host: "browser" } }, (r) => {
+  if (req.method !== "GET" && req.method !== "HEAD" && req.headers.origin !== publicUrl) { res.writeHead(403); return res.end(); }
+  const up = httpRequest({ host: browserHost.replace("{user}", user), port: 3000, method: req.method, path: req.url, headers: browserHeaders(req.headers) }, (r) => {
     res.writeHead(r.statusCode ?? 502, r.headers);
     r.pipe(res);
   });
@@ -44,7 +52,22 @@ async function proxyBrowser(req: IncomingMessage, res: ServerResponse) {
   req.pipe(up);
 }
 
-const server = createServer((req, res) => (req.url?.startsWith("/browser") ? void proxyBrowser(req, res) : handle(req, res)));
+// Вход и сессии — только через edge: иначе агент из сети core стучится в web:3000 напрямую с любым X-Forwarded-For
+// и обходит лимит попыток входа.
+const edgeHost = process.env.EDGE_HOST ?? "edge";
+let edgeIps: string[] = [];
+const refreshEdge = () => lookup(edgeHost, { all: true }).then((a) => (edgeIps = a.map((x) => x.address)), () => {});
+await refreshEdge();
+setInterval(refreshEdge, 60_000);
+const fromEdge = (req: IncomingMessage) => {
+  const ip = (req.socket.remoteAddress ?? "").replace(/^::ffff:/, "");
+  return dev || edgeIps.includes(ip) || ip === "127.0.0.1";
+};
+
+const server = createServer((req, res) => {
+  if (req.url?.startsWith("/api/auth") && !fromEdge(req)) { res.writeHead(403); return res.end(); }
+  return req.url?.startsWith("/browser") ? void proxyBrowser(req, res) : handle(req, res);
+});
 const wss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 * 1024 });
 
 // /acp — универсальный слой интеграции: любой ACP-клиент (bb, Zed, JetBrains, Orca через opencomma-acp)
@@ -84,7 +107,7 @@ server.on("upgrade", async (req, socket, head) => {
     const user = await sessionUser(req.headers);
     if (!user) { socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); return socket.destroy(); }
     const up = netConnect(3000, browserHost.replace("{user}", user), () => {
-      const hdr = Object.entries(req.headers).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join("\r\n");
+      const hdr = Object.entries(browserHeaders(req.headers)).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join("\r\n");
       up.write(`${req.method} ${req.url} HTTP/1.1\r\n${hdr}\r\n\r\n`);
       if (head?.length) up.write(head);
       up.pipe(socket);

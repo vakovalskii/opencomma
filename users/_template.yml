@@ -3,6 +3,11 @@ services:
   web:
     volumes:
       - proactive-__USER__:/proactive/__USER__:ro
+    networks: [u-__USER__]     # экран браузера /browser/ пользователя
+  # Своя сеть пользователя: в ней его браузер (CDP и KasmVNC без своей авторизации), его харнесс, web и egress.
+  # Чужие харнессы сидят только в core и до этого браузера не достают.
+  egress:
+    networks: [u-__USER__]
   harness-__USER__:
     build: ./harness
     image: opencomma-harness
@@ -13,13 +18,13 @@ services:
     environment:
       HTTPS_PROXY: http://egress:8080
       HTTP_PROXY: http://egress:8080
-      NO_PROXY: localhost,127.0.0.1
+      NO_PROXY: localhost,127.0.0.1,browser-__USER__
     volumes:
       - harness-home-__USER__:/home/codex/.codex
       - workspace-__USER__:/workspace
       - ./secrets/tokens/__USER__.token:/run/secrets/ws-token:ro
       # __ADMIN_MOUNT__
-    networks: [core]
+    networks: [core, u-__USER__]
     restart: unless-stopped
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -65,10 +70,18 @@ services:
       CHROME_CLI: --remote-debugging-address=0.0.0.0 --remote-debugging-port=9222 --proxy-server=http://${BROWSER_PROXY:-egress:8080}
     volumes:
       - browser-__USER__:/config
-    networks: [core]
+    networks: [u-__USER__]
     shm_size: 1g
     mem_limit: 2g
+    pids_limit: 512
+    # Браузер рендерит чужие страницы: без лишних прав. s6 в образе стартует root и опускается до PUID — ему нужны эти четыре.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
     restart: unless-stopped
+
+networks:
+  u-__USER__:
+    internal: true
 
 volumes:
   browser-__USER__: {}
