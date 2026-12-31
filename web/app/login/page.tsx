@@ -29,7 +29,7 @@ export default function Login() {
         : await authClient.twoFactor.verifyBackupCode({ code, trustDevice });
       setBusy(false);
       if (error) setError(error.status === 429 ? t("Too many attempts, wait a minute") : t("Invalid code"));
-      else window.location.href = "/";
+      else window.location.href = "/dot";
       return;
     }
     const { data, error } = await authClient.signIn.email({
@@ -40,7 +40,7 @@ export default function Login() {
     setBusy(false);
     if (error) setError(error.status === 401 ? t("Wrong email or password") : error.status === 429 ? t("Too many attempts, wait a minute") : error.message ?? t("Couldn't sign in"));
     else if (data && "twoFactorRedirect" in data && data.twoFactorRedirect) setNeedCode(true);
-    else window.location.href = "/";
+    else window.location.href = "/dot";
   }
 
   if (!mounted) return <main className="glow flex min-h-full items-center justify-center p-4" />;

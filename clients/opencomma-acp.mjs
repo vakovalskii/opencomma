@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// opencomma-acp — твой Dot как обычный ACP-агент по stdio. Добавляется в любой ACP-клиент:
+// opencomma-acp — твой OpenComma как обычный ACP-агент по stdio. Добавляется в любой ACP-клиент:
 // bb ("any ACP agent"), Zed, JetBrains, Orca (как CLI-агент в терминале), свой скрипт.
 //   OPENCOMMA_URL=wss://dot.example.com/acp OPENCOMMA_TOKEN=<токен из Настройки → Интеграции> opencomma-acp
 // Каждая строка stdin (JSON-RPC) уходит в харнесс пользователя на сервере, ответы возвращаются в stdout.
-// Агент, его память и онтология живут на сервере: IDE получает того же Dot, что и в вебе.
+// Агент, его память и онтология живут на сервере: IDE получает того же OpenComma, что и в вебе.
 import WebSocket from "ws";
 
 const url = process.env.OPENCOMMA_URL;

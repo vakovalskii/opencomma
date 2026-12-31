@@ -12,7 +12,7 @@
 
 一页看懂架构：[docs/architecture.html](docs/architecture.html)（俄文）。
 
-基于 Paddock 网页控制台（MIT）：四窗格控制台在 `/`，Dot 在 `/dot`。
+基于 Paddock 网页控制台（MIT）：四窗格控制台在 `/`，OpenComma 在 `/dot`。
 
 ## OpenComma 与 OpenDots
 
@@ -36,7 +36,7 @@
 
 | 目录 | 内容 |
 |---|---|
-| `web/` | Next.js：Dot（`/dot`）、控制台、2FA 登录、聊天 WS 桥、集成入口 `/acp`、`/api/proactive` |
+| `web/` | Next.js：OpenComma（`/dot`）、控制台、2FA 登录、聊天 WS 桥、集成入口 `/acp`、`/api/proactive` |
 | `harness/` | harness 镜像：Codex CLI、ACP 网关（`acp-bridge.mjs`）、ontoship 技能、导入器 |
 | `harness/importers/` | Bitrix24（`im` webhook）、Telegram 导出（JSON）、ChatGPT 导出（`conversations.json`） |
 | `proactive/` | 调度器：cron、ACP 客户端、内置任务（`builtin-jobs.json`）、通用指令（`preamble.md`） |
@@ -80,7 +80,7 @@ Install OpenComma from https://github.com/vakovalskii/opencomma on the VM <ip> (
 Do not print secrets in the chat. Report the URL, where the password is, and what is still missing.
 ```
 
-首次登录后，Dot 会先提示开启 2FA，然后登录 ChatGPT（device code）或添加其他模型服务商。
+首次登录后，OpenComma 会先提示开启 2FA，然后登录 ChatGPT（device code）或添加其他模型服务商。
 
 ## 托管
 
@@ -190,7 +190,7 @@ export OPENCOMMA_TOKEN=$(cat secrets/integrations/me.token)
 - **bb、Zed、JetBrains**：添加 ACP 智能体，命令为 `opencomma-acp`，并设置上述环境变量。
 - **Orca 和任意终端**：把同一命令作为 CLI 智能体。
 
-智能体、记忆和本体都在服务器上，所以无论在哪里，回答你的都是同一个 Dot。
+智能体、记忆和本体都在服务器上，所以无论在哪里，回答你的都是同一个 OpenComma。
 
 ## 数据源
 
@@ -201,7 +201,7 @@ export OPENCOMMA_TOKEN=$(cat secrets/integrations/me.token)
 
 ## 在浏览器中
 
-Dot 不只显示文字，还原生呈现 Codex 的所有动作：生成的图片、它查看的图片、带输出的 shell 命令、文件修改、网页搜索、计划和工具调用。你可以附加图片、音频和文件（按钮、拖放或粘贴），也可以录语音消息；它们会作为原生图像和音频输入交给 Codex。Dot 工作时发送的消息会被引导进正在进行的这一轮。
+OpenComma 不只显示文字，还原生呈现 Codex 的所有动作：生成的图片、它查看的图片、带输出的 shell 命令、文件修改、网页搜索、计划和工具调用。你可以附加图片、音频和文件（按钮、拖放或粘贴），也可以录语音消息；它们会作为原生图像和音频输入交给 Codex。OpenComma 工作时发送的消息会被引导进正在进行的这一轮。
 
 ## 状态
 

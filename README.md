@@ -12,7 +12,7 @@
 
 Architecture on one page: [docs/architecture.html](docs/architecture.html).
 
-Built on the Paddock web cockpit (MIT): the four-chat cockpit is at `/`, Dot is at `/dot`.
+Built on the Paddock web cockpit (MIT): the four-chat cockpit is at `/`, OpenComma is at `/dot`.
 
 ## OpenComma vs OpenDots
 
@@ -36,7 +36,7 @@ Full comparison and what we borrow from it: [docs/reference/opendots-comparison.
 
 | folder | what |
 |---|---|
-| `web/` | Next.js: Dot (`/dot`), the cockpit, 2FA login, the chat WS bridge, the `/acp` endpoint for integrations, `/api/proactive` |
+| `web/` | Next.js: OpenComma (`/dot`), the cockpit, 2FA login, the chat WS bridge, the `/acp` endpoint for integrations, `/api/proactive` |
 | `harness/` | harness image: Codex CLI, the ACP gateway (`acp-bridge.mjs`), ontoship skills, importers |
 | `harness/importers/` | Bitrix24 (`im` webhook), Telegram export (JSON), ChatGPT export (`conversations.json`) |
 | `proactive/` | scheduler: cron, ACP client, built-in jobs (`builtin-jobs.json`), shared instructions (`preamble.md`) |
@@ -80,7 +80,7 @@ Install OpenComma from https://github.com/vakovalskii/opencomma on the VM <ip> (
 Do not print secrets in the chat. Report the URL, where the password is, and what is still missing.
 ```
 
-After the first sign-in Dot asks you to turn on 2FA, then to sign in to ChatGPT (device code) or to add another model provider.
+After the first sign-in OpenComma asks you to turn on 2FA, then to sign in to ChatGPT (device code) or to add another model provider.
 
 ## Hosting
 
@@ -190,7 +190,7 @@ export OPENCOMMA_TOKEN=$(cat secrets/integrations/me.token)
 - **bb, Zed, JetBrains**: add an ACP agent with the command `opencomma-acp` and these environment variables.
 - **Orca and any terminal**: the same command as a CLI agent.
 
-The agent, its memory and the ontology live on the server, so the same Dot answers everywhere.
+The agent, its memory and the ontology live on the server, so the same OpenComma answers everywhere.
 
 ## Sources
 
@@ -201,7 +201,7 @@ The agent, its memory and the ontology live on the server, so the same Dot answe
 
 ## In the browser
 
-Dot shows what Codex does natively, not only text: generated images, images it looks at, shell commands with output, file edits, web searches, plans and tool calls. You can attach images, audio and files (button, drag-and-drop or paste) and record a voice message; they reach Codex as native image and audio input. A message sent while Dot is working is steered into the running turn.
+OpenComma shows what Codex does natively, not only text: generated images, images it looks at, shell commands with output, file edits, web searches, plans and tool calls. You can attach images, audio and files (button, drag-and-drop or paste) and record a voice message; they reach Codex as native image and audio input. A message sent while OpenComma is working is steered into the running turn.
 
 ## Status
 

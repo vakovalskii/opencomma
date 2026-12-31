@@ -52,7 +52,7 @@ services:
     cpus: 0.25
 
   # Живая сессия Telegram/Bitrix в браузере: docker compose --profile browser up -d browser-__USER__.
-  # Вход — один раз по QR через KasmVNC: ssh -L 3001:<ip контейнера>:3000 host, затем http://localhost:3001.
+  # Вход — один раз через экран браузера в морде: https://<домен>/browser/ (раздел «Браузер» в интерфейсе).
   # Профиль остаётся в томе; агент читает вкладки через CDP (browser-__USER__:9222) из харнесса.
   browser-__USER__:
     image: lscr.io/linuxserver/chromium:latest
@@ -60,6 +60,8 @@ services:
     environment:
       PUID: "1000"
       PGID: "1000"
+      SUBFOLDER: /browser/     # экран браузера открывается в морде: https://<домен>/browser/ (под логином)
+      TZ: Europe/Moscow
       CHROME_CLI: --remote-debugging-address=0.0.0.0 --remote-debugging-port=9222 --proxy-server=http://${BROWSER_PROXY:-egress:8080}
     volumes:
       - browser-__USER__:/config

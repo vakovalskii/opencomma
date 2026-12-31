@@ -419,7 +419,8 @@ type Exit = { ip: string; country: string | null; org: string | null; ms: number
 
 // Цепочка внешних прокси, через которую Codex и морда ходят в интернет. Сверху вниз = приоритет: следующий берётся,
 // когда предыдущий не отвечает. Меняется на лету, без рестарта.
-function ProxyTab() {
+export function ProxyTab({ chain = "upstream" }: { chain?: "upstream" | "residential" }) {
+  const q = `?chain=${chain}`;
   const [nodes, setNodes] = useState<Node[] | null>(null);
   const [saved, setSaved] = useState<string>("");
   const [error, setError] = useState("");
@@ -436,7 +437,7 @@ function ProxyTab() {
   };
 
   useEffect(() => {
-    fetch("/api/proxy").then(async (r) => {
+    fetch(`/api/proxy${q}`).then(async (r) => {
       const j = await r.json();
       if (!r.ok) return setError(r.status === 403 ? t("Only an admin can configure proxies.") : j.error ?? t("error {status}", { status: r.status }));
       apply(j);
@@ -445,7 +446,7 @@ function ProxyTab() {
 
   const check = async () => {
     setChecking(true);
-    const r = await fetch("/api/proxy/check", { method: "POST" });
+    const r = await fetch(`/api/proxy/check${q}`, { method: "POST" });
     setExit(await r.json());
     setChecking(false);
   };
@@ -464,7 +465,7 @@ function ProxyTab() {
 
   const save = async () => {
     setBusy(true);
-    const r = await fetch("/api/proxy", {
+    const r = await fetch(`/api/proxy${q}`, {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ nodes: nodes.map(({ name, addr, username, password }) => ({ name, addr, username, password })) }),
@@ -480,7 +481,9 @@ function ProxyTab() {
   return (
     <div className="space-y-5">
       <p className="text-sm text-[var(--muted)]">
-        {t("Codex and OpenComma reach the internet through these proxies — they have no direct access. Order = priority: if the top one doesn't respond, the next one is used.")}
+        {chain === "residential"
+          ? "Выход браузера агента: сюда ставят домашний или резидентский прокси, чтобы маркетплейсы и доски объявлений не банили датацентровый IP. Трафик модели сюда не идёт."
+          : t("Codex and OpenComma reach the internet through these proxies — they have no direct access. Order = priority: if the top one doesn't respond, the next one is used.")}
       </p>
 
       <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[var(--panel-2)] p-3 text-sm">

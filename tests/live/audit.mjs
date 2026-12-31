@@ -183,7 +183,7 @@ tests.ontology = async () => {
 
 tests.whoami = async () => {
   const r = await turn(ctx.c, ctx.thread, "Коротко: кто ты, где запущен и что можешь? 2–3 предложения.", ctx.sel);
-  return { ok: /Dot/i.test(r.out) && /(контейнер|gVisor|сервер|виртуал)/i.test(r.out), note: `«${r.out.replace(/\s+/g, " ").trim().slice(0, 110)}»` };
+  return { ok: /OpenComma/i.test(r.out) && /(контейнер|gVisor|сервер|виртуал)/i.test(r.out), note: `«${r.out.replace(/\s+/g, " ").trim().slice(0, 110)}»` };
 };
 
 tests.imagegen = async () => {

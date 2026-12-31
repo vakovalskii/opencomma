@@ -1,6 +1,7 @@
 // Next.js + WebSocket-мост: браузер (с сессией) ↔ /ws/codex ↔ harness-<user>:4500 (с capability-токеном).
 // Токены пользователей браузер не видит никогда.
-import { createServer, type IncomingHttpHeaders } from "node:http";
+import { createServer, request as httpRequest, type IncomingHttpHeaders, type IncomingMessage, type ServerResponse } from "node:http";
+import { connect as netConnect } from "node:net";
 import { readFileSync, readdirSync } from "node:fs";
 import { timingSafeEqual } from "node:crypto";
 import next from "next";
@@ -25,7 +26,25 @@ const handle = app.getRequestHandler();
 await app.prepare();
 const nextUpgrade = app.getUpgradeHandler();
 
-const server = createServer((req, res) => handle(req, res));
+// /browser/ — экран браузера агента (KasmVNC в browser-<user>, SUBFOLDER=/browser/) прямо в морде, под логином:
+// человек сам входит в Telegram, Авито, Bitrix24, а агент дальше пользуется этими сессиями через CDP.
+const browserHost = process.env.BROWSER_HOST_TEMPLATE ?? "browser-{user}";
+async function sessionUser(h: IncomingHttpHeaders): Promise<string | null> {
+  const s = await auth.api.getSession({ headers: toHeaders(h) }).catch(() => null);
+  return s ? codexUserOf(s.user.email) : null;
+}
+async function proxyBrowser(req: IncomingMessage, res: ServerResponse) {
+  const user = await sessionUser(req.headers);
+  if (!user) { res.writeHead(302, { location: "/login" }); return res.end(); }
+  const up = httpRequest({ host: browserHost.replace("{user}", user), port: 3000, method: req.method, path: req.url, headers: { ...req.headers, host: "browser" } }, (r) => {
+    res.writeHead(r.statusCode ?? 502, r.headers);
+    r.pipe(res);
+  });
+  up.on("error", () => { res.writeHead(502, { "content-type": "text/plain; charset=utf-8" }); res.end("Браузер агента не запущен: docker compose --profile browser up -d"); });
+  req.pipe(up);
+}
+
+const server = createServer((req, res) => (req.url?.startsWith("/browser") ? void proxyBrowser(req, res) : handle(req, res)));
 const wss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 * 1024 });
 
 // /acp — универсальный слой интеграции: любой ACP-клиент (bb, Zed, JetBrains, Orca через opencomma-acp)
@@ -60,6 +79,21 @@ function pipe(client: WebSocket, upstream: WebSocket, who: string) {
 }
 
 server.on("upgrade", async (req, socket, head) => {
+  if (req.url?.startsWith("/browser")) {
+    if (!dev && req.headers.origin !== publicUrl) { socket.write("HTTP/1.1 403 Forbidden\r\n\r\n"); return socket.destroy(); }
+    const user = await sessionUser(req.headers);
+    if (!user) { socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); return socket.destroy(); }
+    const up = netConnect(3000, browserHost.replace("{user}", user), () => {
+      const hdr = Object.entries(req.headers).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join("\r\n");
+      up.write(`${req.method} ${req.url} HTTP/1.1\r\n${hdr}\r\n\r\n`);
+      if (head?.length) up.write(head);
+      up.pipe(socket);
+      socket.pipe(up);
+    });
+    up.on("error", () => socket.destroy());
+    socket.on("error", () => up.destroy());
+    return;
+  }
   if (req.url?.startsWith("/acp")) {
     const user = userByIntegrationToken(req.headers.authorization);
     if (!user) { socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); socket.destroy(); return; }

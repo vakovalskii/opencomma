@@ -109,12 +109,12 @@ async function runJob(job) {
   if (j) { j.last = { at: started.toISOString(), ok: out.ok, file }; save(jobs); }
   // В мессенджер — задачи с notify: true (утренняя сводка, наблюдения) и любые ошибки.
   if (channels().length && (job.notify || !out.ok))
-    await notify(`Dot · ${job.id}${out.ok ? "" : " · ошибка"}`, out.text.trim() || "(пусто)").catch(() => {});
+    await notify(`OpenComma · ${job.id}${out.ok ? "" : " · ошибка"}`, out.text.trim() || "(пусто)").catch(() => {});
   return out;
 }
 
 const [cmd, ...args] = process.argv.slice(2);
-if (cmd === "notify-test") { console.log("каналы:", channels().join(", ") || "нет"); await notify("Dot · проверка", "Уведомления OpenComma работают."); process.exit(0); }
+if (cmd === "notify-test") { console.log("каналы:", channels().join(", ") || "нет"); await notify("OpenComma · проверка", "Уведомления OpenComma работают."); process.exit(0); }
 if (cmd === "daemon") {
   const running = new Set();
   let lastMinute = -1;

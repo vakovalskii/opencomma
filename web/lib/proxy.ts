@@ -5,7 +5,10 @@ import { auth, codexUserOf } from "./auth";
 
 const api = process.env.GOST_API ?? "http://egress:18080/api";
 const basic = "Basic " + Buffer.from(`${process.env.GOST_API_USER ?? ""}:${process.env.GOST_API_PASS ?? ""}`).toString("base64");
-const CHAIN = "upstream";
+// Две цепочки: upstream — выход моделей и агента (:8080), residential — выход браузера (:8081, домашний/резидентский IP).
+export type ChainId = "upstream" | "residential";
+const CHAIN: ChainId = "upstream";
+export const chainOf = (req: Request): ChainId => (new URL(req.url).searchParams.get("chain") === "residential" ? "residential" : "upstream");
 
 export type ProxyNode = { name: string; addr: string; username: string; hasPassword: boolean };
 export type ProxyInput = { name: string; addr: string; username: string; password: string };
@@ -27,12 +30,12 @@ export async function requireAdmin(req: Request): Promise<Response | null> {
   return null;
 }
 
-async function readChain(): Promise<any> {
-  return (await gost(`/config/chains/${CHAIN}`)).data;
+async function readChain(id: ChainId = CHAIN): Promise<any> {
+  return (await gost(`/config/chains/${id}`)).data;
 }
 
-export async function listNodes(): Promise<{ nodes: ProxyNode[]; strategy: string | null }> {
-  const chain = await readChain();
+export async function listNodes(id: ChainId = CHAIN): Promise<{ nodes: ProxyNode[]; strategy: string | null }> {
+  const chain = await readChain(id).catch(() => (id === "residential" ? { hops: [] } : Promise.reject(new Error("no upstream chain"))));
   const hop = chain.hops?.[0] ?? {};
   return {
     strategy: hop.selector?.strategy ?? null,
@@ -46,7 +49,7 @@ export async function listNodes(): Promise<{ nodes: ProxyNode[]; strategy: strin
 }
 
 // Новый список узлов: порядок = приоритет (fifo). Пустой пароль у существующего узла = оставить прежний.
-export async function saveNodes(input: ProxyInput[]) {
+export async function saveNodes(input: ProxyInput[], id: ChainId = CHAIN) {
   if (input.length === 0) throw new Error("at least one proxy is needed, otherwise Codex has no network");
   const names = new Set<string>();
   for (const n of input) {
@@ -55,7 +58,8 @@ export async function saveNodes(input: ProxyInput[]) {
     names.add(n.name);
     if (!/^[\w.-]+:\d{1,5}$/.test(n.addr)) throw new Error(`address "${n.addr}": expected host:port`);
   }
-  const chain = await readChain();
+  const exists = await readChain(id).then(() => true, () => false);
+  const chain = exists ? await readChain(id) : { name: id, hops: [] };
   const hop = chain.hops?.[0] ?? { name: "hop-0" };
   const old = new Map<string, any>((hop.nodes ?? []).map((n: any) => [n.name, n]));
   hop.nodes = input.map((n) => {
@@ -69,8 +73,8 @@ export async function saveNodes(input: ProxyInput[]) {
     };
   });
   chain.hops = [hop];
-  await gost(`/config/chains/${CHAIN}`, { method: "PUT", body: JSON.stringify(chain) });
-  await syncProbes(hop.nodes);
+  await gost(exists ? `/config/chains/${id}` : "/config/chains", { method: exists ? "PUT" : "POST", body: JSON.stringify(chain) });
+  if (id === "upstream") await syncProbes(hop.nodes);
   await gost("/config?format=yaml", { method: "POST" }); // сохранить в gost.yaml, чтобы пережило рестарт
 }
 
@@ -165,9 +169,9 @@ export function viaEgress(host: string, path: string, headers: Record<string, st
 }
 
 // Какой IP видит интернет и сколько занял путь через цепочку.
-export async function checkExit(): Promise<{ ip: string; country: string | null; org: string | null; ms: number }> {
+export async function checkExit(port = 8080, host = "ipinfo.io", path = "/json"): Promise<{ ip: string; country: string | null; org: string | null; ms: number }> {
   const started = Date.now();
-  const r = await viaEgress("ipinfo.io", "/json");
+  const r = await viaEgress(host, path, {}, port);
   const j = JSON.parse(r.body);
   return { ip: j.ip, country: j.country ?? null, org: j.org ?? null, ms: Date.now() - started };
 }

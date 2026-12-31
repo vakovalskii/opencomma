@@ -1,15 +1,15 @@
 "use client";
-// Dot — один постоянный агент на пользователя (как Dots у OpenAI), поверх того же Codex app-server, что и кокпит.
+// OpenComma — один постоянный агент на пользователя (как Dots у OpenAI), поверх того же Codex app-server, что и кокпит.
 // Модель не выбирается: берём верхнюю модель из model/list и предпоследний уровень reasoning из её списка.
 // В ленте вперемешку: разговор с агентом и то, что он сделал сам в фоне (proactive-<user>).
 import { useEffect, useRef, useState } from "react";
 import { CodexClient } from "@/lib/codex-client";
 import { authClient } from "@/lib/auth-client";
-import { TwoFactor } from "@/components/settings";
+import { TwoFactor, ProxyTab } from "@/components/settings";
 
 type Kind = "text" | "cmd" | "file" | "web" | "image" | "plan" | "tool" | "attach";
 type Msg = { id: string; role: "user" | "dot" | "background"; text: string; at: number; job?: string; kind?: Kind; img?: string; meta?: string };
-type Section = "dot" | "space" | "connectors" | "jobs";
+type Section = "dot" | "space" | "connectors" | "jobs" | "proxy" | "browser";
 const THREAD_KEY = "opencomma.dot.thread";
 
 function pickModel(list: any[]): { model: string; effort: string | null } | null {
@@ -90,7 +90,7 @@ export default function DotPage() {
         }
         if (method === "turn/completed") { turn.current = null; setBusy(false); }
       },
-      // Approvals в Dot: деструктивное всегда спрашивает (execpolicy харнесса), здесь — отказ с просьбой написать текстом.
+      // Approvals в OpenComma: деструктивное всегда спрашивает (execpolicy харнесса), здесь — отказ с просьбой написать текстом.
       (req) => c.respond(req.id, { decision: "decline" }),
       () => {},
     );
@@ -201,7 +201,7 @@ export default function DotPage() {
   };
 
   const feed = [...msgs.map((m, i) => ({ ...m, at: m.at || i })), ...bg].sort((a, b) => a.at - b.at);
-  const nav: [Section, string][] = [["dot", "Dot"], ["space", "Пространство"], ["connectors", "Подключения"], ["jobs", "Фоновые задачи"]];
+  const nav: [Section, string][] = [["dot", "Чат"], ["space", "Пространство"], ["connectors", "Подключения"], ["jobs", "Фоновые задачи"], ["browser", "Браузер"], ["proxy", "Прокси"]];
 
   return (
     <div className="flex h-screen bg-[#0d0d0d] text-[#ececec]">
@@ -219,8 +219,8 @@ export default function DotPage() {
         {ask2fa && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
             <div className="w-[440px] rounded-2xl bg-[#171717] p-6 flex flex-col gap-3">
-              <h2 className="text-lg font-semibold">Защитите своего Dot</h2>
-              <p className="text-sm text-white/60">Dot видит ваши переписки и работает от вашего имени. Включите вход по коду из приложения (Authy, Google Authenticator, 1Password) — это займёт минуту.</p>
+              <h2 className="text-lg font-semibold">Защитите свой OpenComma</h2>
+              <p className="text-sm text-white/60">OpenComma видит ваши переписки и работает от вашего имени. Включите вход по коду из приложения (Authy, Google Authenticator, 1Password) — это займёт минуту.</p>
               <TwoFactor email={user?.email ?? ""} />
               <button className="self-end text-sm text-white/40 hover:text-white/70"
                 onClick={() => { localStorage.setItem("opencomma.2fa.later", String(Date.now() + 7 * 86400_000)); setLater(true); }}>Закрыть (напомню через неделю)</button>
@@ -231,9 +231,9 @@ export default function DotPage() {
           <>
             <div className="flex-1 overflow-y-auto">
               <div className="mx-auto max-w-3xl px-6 py-8 flex flex-col gap-4">
-                {feed.length === 0 && <div className="text-center text-white/40 mt-24">Dot работает и без вас: смотрит, что нового, и приносит сюда. Напишите что угодно.</div>}
+                {feed.length === 0 && <div className="text-center text-white/40 mt-24">OpenComma работает и без вас: смотрит, что нового, и приносит сюда. Напишите что угодно.</div>}
                 {feed.map((m) => <Card key={m.id} m={m} />)}
-                {busy && <div className="self-start text-white/40 text-sm">Dot думает…</div>}
+                {busy && <div className="self-start text-white/40 text-sm">OpenComma думает…</div>}
                 <div ref={bottom} />
               </div>
             </div>
@@ -257,7 +257,7 @@ export default function DotPage() {
                 </label>
                 <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && send()}
                   onPaste={(e) => { const fl = Array.from(e.clipboardData.files); if (fl.length) setFiles((fs) => [...fs, ...fl]); }}
-                  placeholder="Сообщение, картинка или голос — Dot умеет генерировать картинки, искать, работать с файлами" className="flex-1 bg-transparent outline-none" />
+                  placeholder="Сообщение, картинка или голос — OpenComma умеет генерировать картинки, искать, работать с файлами" className="flex-1 bg-transparent outline-none" />
                 <button onClick={toggleRec} title={rec ? "Остановить запись" : "Голосовое"} className={`text-lg ${rec ? "text-red-400 animate-pulse" : "text-white/60 hover:text-white"}`}>🎙</button>
                 <button onClick={send} title={busy ? "Дописать в текущий ход" : "Отправить"} className="h-9 w-9 rounded-full bg-[#1d8cf8] disabled:opacity-40">↑</button>
               </div>
@@ -276,19 +276,42 @@ export default function DotPage() {
             ))}
           </div>
         )}
+        {section === "browser" && (
+          <div className="flex-1 flex flex-col min-h-0">
+            <div className="flex items-center gap-3 px-6 py-3 text-sm text-white/60 border-b border-white/5">
+              <span>Браузер агента: войдите здесь в Telegram, Авито, Bitrix24 — OpenComma продолжит работать в этих сессиях. Выход — через «Выход браузера» в разделе «Прокси».</span>
+              <a href="/browser/" target="_blank" className="ml-auto shrink-0 text-[#1d8cf8] hover:underline">открыть отдельно ↗</a>
+            </div>
+            <iframe src="/browser/" className="flex-1 w-full border-0 bg-black" allow="clipboard-read; clipboard-write" />
+          </div>
+        )}
+        {section === "proxy" && (
+          <div className="mx-auto max-w-3xl w-full px-6 py-8 flex flex-col gap-8">
+            <section>
+              <h1 className="text-xl font-semibold mb-1">Выход модели и агента</h1>
+              <p className="text-sm text-white/50 mb-4">Через эту цепочку OpenComma ходит к OpenAI и в интернет. Нужна, если ВМ там, где API моделей заблокированы.</p>
+              <ProxyTab chain="upstream" />
+            </section>
+            <section>
+              <h1 className="text-xl font-semibold mb-1">Выход браузера</h1>
+              <p className="text-sm text-white/50 mb-4">Домашний или резидентский IP для браузера агента: Авито, маркетплейсы, сайты с антиботом.</p>
+              <ProxyTab chain="residential" />
+            </section>
+          </div>
+        )}
         {section === "space" && (
           <div className="mx-auto max-w-3xl w-full px-6 py-8 text-white/80">
             <h1 className="text-xl font-semibold mb-4">Пространство</h1>
-            <p>Всё, что Dot знает о вас: онтология в <code>/workspace/me</code> (markdown + git, формат ontoship). Люди, проекты, предпочтения, привычки, цели, дни и предложения в inbox. Граф собирает ночная задача <code>curate</code>.</p>
+            <p>Всё, что OpenComma знает о вас: онтология в <code>/workspace/me</code> (markdown + git, формат ontoship). Люди, проекты, предпочтения, привычки, цели, дни и предложения в inbox. Граф собирает ночная задача <code>curate</code>.</p>
           </div>
         )}
         {section === "connectors" && (
           <div className="mx-auto max-w-3xl w-full px-6 py-8 text-white/80 flex flex-col gap-3">
             <h1 className="text-xl font-semibold">Подключения</h1>
             {[
-              ["Bitrix24", "Входящий вебхук портала (scope im): Dot раз в 30 минут забирает новые диалоги. importers/bitrix24.mjs"],
+              ["Bitrix24", "Входящий вебхук портала (scope im): OpenComma раз в 30 минут забирает новые диалоги. importers/bitrix24.mjs"],
               ["Telegram, архив", "Экспорт из Telegram Desktop (JSON) → положить в /workspace/inbox/telegram. importers/telegram-export.mjs"],
-              ["Telegram, живая сессия", "Браузер в контейнере: открываете web.telegram.org через noVNC и входите по QR, профиль остаётся у Dot. См. README"],
+              ["Telegram, живая сессия", "Браузер в контейнере: открываете web.telegram.org через noVNC и входите по QR, профиль остаётся у OpenComma. См. README"],
               ["ChatGPT", "Экспорт данных (conversations.json) → /workspace/inbox/chatgpt. importers/chatgpt-export.mjs"],
             ].map(([t, d]) => (
               <div key={t} className="rounded-xl bg-[#1f1f1f] p-4"><b>{t}</b><div className="text-sm text-white/60 mt-1">{d}</div></div>

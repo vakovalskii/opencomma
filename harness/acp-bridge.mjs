@@ -121,7 +121,7 @@ wss.on("connection", (client) => {
     initialize: async () => ({
       protocolVersion: 1,
       agentCapabilities: { loadSession: true, promptCapabilities: { image: true, embeddedContext: true, audio: false } },
-      agentInfo: { name: "opencomma", title: "OpenComma Dot", version: "0.2.0" },
+      agentInfo: { name: "opencomma", title: "OpenComma", version: "0.2.0" },
       authMethods: [],
     }),
     "session/new": async (pr) => {
