@@ -33,6 +33,14 @@ services:
     depends_on: [harness-__USER__]
     environment:
       OPENCOMMA_USER: __USER__
+      # Уведомления в мессенджер идут наружу через egress
+      HTTPS_PROXY: http://egress:8080
+      NO_PROXY: harness-__USER__,localhost
+      NODE_USE_ENV_PROXY: "1"
+    # Каналы уведомлений (Telegram-бот, вебхук, ntfy): secrets/notify/__USER__.env, см. docs/ops/notify.env.example
+    env_file:
+      - path: ./secrets/notify/__USER__.env
+        required: false
     volumes:
       - proactive-__USER__:/data/proactive
       - ./secrets/tokens/__USER__.token:/run/secrets/tokens/__USER__.token:ro

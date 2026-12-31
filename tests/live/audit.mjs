@@ -181,6 +181,30 @@ tests.ontology = async () => {
   return { ok: /node_type:\s*person/.test(r.out), note: `${r.sec} c, шагов ${r.steps}` };
 };
 
+tests.whoami = async () => {
+  const r = await turn(ctx.c, ctx.thread, "Коротко: кто ты, где запущен и что можешь? 2–3 предложения.", ctx.sel);
+  return { ok: /Dot/i.test(r.out) && /(контейнер|gVisor|сервер|виртуал)/i.test(r.out), note: `«${r.out.replace(/\s+/g, " ").trim().slice(0, 110)}»` };
+};
+
+tests.imagegen = async () => {
+  let saved = "";
+  const off = ctx.c.on((m, p) => { if (m === "item/completed" && p.item?.type === "imageGeneration") saved = p.item.savedPath || (p.item.failure ? `fail: ${JSON.stringify(p.item.failure)}` : ""); });
+  const r = await turn(ctx.c, ctx.thread, "Сгенерируй картинку встроенным генератором: красный круг на белом фоне, минимализм. Ответь одним словом ГОТОВО.", ctx.sel);
+  off();
+  ctx.image = saved.startsWith("/") ? saved : null;
+  return { ok: !!ctx.image, note: `${r.sec} c, ${saved || "картинки нет"}` };
+};
+
+tests.vision = async () => {
+  if (!ctx.image) return { skip: true, note: "нет картинки из imagegen" };
+  const th = (await ctx.c.request("thread/start", { cwd: "/workspace" })).thread.id;
+  let out = "";
+  const done = new Promise((res) => { const off = ctx.c.on((m, p) => { if (p?.threadId !== th) return; if (m === "item/agentMessage/delta") out += p.delta; if (m === "turn/completed") { off(); res(); } }); });
+  await ctx.c.request("turn/start", { threadId: th, input: [{ type: "localImage", path: ctx.image }, { type: "text", text: "Какая фигура и какого цвета на картинке? Два слова.", text_elements: [] }], model: ctx.sel.model, effort: ctx.sel.effort });
+  await done;
+  return { ok: /красн/i.test(out) && /круг/i.test(out), note: `«${out.trim().slice(0, 40)}»` };
+};
+
 tests.acp = async () => {
   const a = acp();
   await a.ready;
@@ -200,7 +224,7 @@ tests.long = async () => {
 };
 
 // ---------- прогон ----------
-const order = ["models", "ping", "tools", "memory", "steering", "approvals", "guard", "egress", "ontology", "acp", "long"];
+const order = ["models", "ping", "tools", "memory", "steering", "approvals", "guard", "egress", "ontology", "whoami", "imagegen", "vision", "acp", "long"];
 const only = process.env.ONLY?.split(",");
 ctx.c = await connect();
 for (const name of order) {

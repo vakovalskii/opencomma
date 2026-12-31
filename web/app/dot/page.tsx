@@ -4,6 +4,8 @@
 // В ленте вперемешку: разговор с агентом и то, что он сделал сам в фоне (proactive-<user>).
 import { useEffect, useRef, useState } from "react";
 import { CodexClient } from "@/lib/codex-client";
+import { authClient } from "@/lib/auth-client";
+import { TwoFactor } from "@/components/settings";
 
 type Kind = "text" | "cmd" | "file" | "web" | "image" | "plan" | "tool" | "attach";
 type Msg = { id: string; role: "user" | "dot" | "background"; text: string; at: number; job?: string; kind?: Kind; img?: string; meta?: string };
@@ -57,6 +59,12 @@ export default function DotPage() {
   const [input, setInput] = useState("");
   const [files, setFiles] = useState<File[]>([]);
   const [rec, setRec] = useState<MediaRecorder | null>(null);
+  // После первого входа предлагаем 2FA, пока её не включат или не отложат на неделю.
+  const session = authClient.useSession();
+  const user = session.data?.user as { email?: string; twoFactorEnabled?: boolean } | undefined;
+  const [later, setLater] = useState(true);
+  useEffect(() => setLater(Number(localStorage.getItem("opencomma.2fa.later") ?? 0) > Date.now()), []);
+  const ask2fa = !!user && !user.twoFactorEnabled && !later;
   const [busy, setBusy] = useState(false);
   const [sel, setSel] = useState<{ model: string; effort: string | null } | null>(null);
   const client = useRef<CodexClient | null>(null);
@@ -208,6 +216,17 @@ export default function DotPage() {
       </aside>
 
       <main className="flex-1 flex flex-col min-w-0">
+        {ask2fa && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
+            <div className="w-[440px] rounded-2xl bg-[#171717] p-6 flex flex-col gap-3">
+              <h2 className="text-lg font-semibold">Защитите своего Dot</h2>
+              <p className="text-sm text-white/60">Dot видит ваши переписки и работает от вашего имени. Включите вход по коду из приложения (Authy, Google Authenticator, 1Password) — это займёт минуту.</p>
+              <TwoFactor email={user?.email ?? ""} />
+              <button className="self-end text-sm text-white/40 hover:text-white/70"
+                onClick={() => { localStorage.setItem("opencomma.2fa.later", String(Date.now() + 7 * 86400_000)); setLater(true); }}>Закрыть (напомню через неделю)</button>
+            </div>
+          </div>
+        )}
         {section === "dot" && (
           <>
             <div className="flex-1 overflow-y-auto">

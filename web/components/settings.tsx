@@ -335,7 +335,7 @@ function WebTab({ email }: { email: string }) {
 }
 
 // 2FA по TOTP: пароль → QR для Authy → код из приложения подтверждает включение. Резервные коды показываем один раз.
-function TwoFactor({ email }: { email: string }) {
+export function TwoFactor({ email }: { email: string }) {
   const session = authClient.useSession();
   // Сессия в браузере обновляется не сразу — после включения/выключения статус держим сами.
   const [override, setOverride] = useState<boolean | null>(null);
