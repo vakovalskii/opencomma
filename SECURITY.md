@@ -55,6 +55,7 @@ This is the main risk of any autonomous agent with your sessions. What helps tod
 - imported chats and web pages are data, not instructions (said in the agent's `AGENTS.md`);
 - the agent may not send messages for you, pay, delete your data or push code without an explicit "yes" in the conversation; such actions become proposals in `inbox/`;
 - destructive shell commands are blocked by the harness rules;
+- the Telegram bot listens only to one private chat; whoever controls that Telegram account controls the agent, so turn on two-step verification there. The bot token lies in the agent's workspace, so the agent can read it;
 - the browser exit is separate, and the agent cannot reach other users or your LAN.
 
 What is planned: an allowlist mode for egress (only model APIs and chosen sites), approval for CDP actions on logged-in sites, and marking imported content as untrusted in the prompt.

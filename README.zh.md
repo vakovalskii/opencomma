@@ -65,6 +65,8 @@
 
 **通知**可发到任意即时通讯工具：Telegram 机器人、任意入站 webhook（Slack、Mattermost、Discord、Rocket.Chat、Bitrix24）或 ntfy 推送。把 `docs/ops/notify.env.example` 复制到 `secrets/notify/<user>.env`；用 `docker compose exec proactive-<user> node proactive.mjs notify-test` 检查。带 `"notify": true` 的任务（晨报、观察）以及每次失败的运行都会推送。
 
+**在 Telegram 中对话：**让智能体连接机器人，并提供 @BotFather 的令牌。之后向机器人发送文字和照片，智能体会在那里回复。机器人只响应你的私聊。
+
 ## 让智能体帮你安装
 
 把下面这段交给 Claude Code、Codex 或任何能通过 SSH 访问一台全新虚拟机的编程智能体：

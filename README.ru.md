@@ -65,6 +65,8 @@
 
 **Уведомления** уходят в любой мессенджер: Telegram-бот, любой входящий вебхук (Slack, Mattermost, Discord, Rocket.Chat, Bitrix24) или пуш ntfy. Скопируйте `docs/ops/notify.env.example` в `secrets/notify/<user>.env`; проверка: `docker compose exec proactive-<user> node proactive.mjs notify-test`. Отправляются задачи с `"notify": true` (утренняя сводка, наблюдения) и каждый упавший запуск.
 
+**Разговор в Telegram:** попросите агента подключить бота и дайте токен от @BotFather. Дальше пишите боту текст и фото, агент ответит там же. Бот слушает только ваш личный чат.
+
 ## Установка через агента
 
 Отдайте это Claude Code, Codex или любому кодинг-агенту с SSH-доступом к свежей ВМ:

@@ -14,6 +14,7 @@ Use a dedicated test user: suites create and archive chats, toggle tools and set
 | file | what | run |
 |---|---|---|
 | `acquaint.mjs` | how often the agent may ask about the person; no server or model needed | `node tests/acquaint.mjs` |
+| `telegram.mjs` | the Telegram bot against a fake API: strangers ignored, one thread, context of notifications, restart, no token in logs | `node tests/telegram.mjs` |
 | `ui-tour.mjs` | 18 steps across the whole UI: login, answer, edit, model picker, tool cards, limits, folders, every settings tab, files panel, layouts; screenshots; archives its test chats | `HUB_PASS=… node tests/ui-tour.mjs /tmp/tour` |
 | `grid-edges.mjs` | pane grid edge cases: splitter clamps 20/80, double-click, drag while answering, drop outside, 4→1→4, Alt+N, reload, close, 1280×720; bottom-right pane keeps a pasted message in view | `HUB_PASS=… node tests/grid-edges.mjs` |
 | `images.mjs` | Images tool on, the agent draws a picture with `paddock-images`: thumbnail in the answer, opens large, statusbar marks the CLI as used, tok/s; one NeuralDeep generation | `HUB_PASS=… node tests/images.mjs /tmp/image.png` |

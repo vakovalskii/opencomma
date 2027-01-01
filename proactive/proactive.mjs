@@ -12,6 +12,7 @@
 // builtin-jobs.json, кладутся при первом запуске.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { notify, channels } from "./notify.mjs";
+import { listen } from "./telegram.mjs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import WebSocket from "ws";
@@ -74,7 +75,8 @@ export function cronMatch(expr, d) {
 }
 
 // --- ACP-клиент: initialize → session/new → session/prompt, собираем текст агента ---
-export function acpTurn(prompt, { cwd = "/workspace" } = {}) {
+// prompt — текст или блоки ACP; session — продолжить этот тред, а если его больше нет, начать новый.
+export function acpTurn(prompt, { cwd = "/workspace", session = null } = {}) {
   return new Promise((resolve, reject) => {
     const token = readFileSync(TOKEN_FILE, "utf8").trim();
     const ws = new WebSocket(ACP_URL, { headers: { Authorization: `Bearer ${token}` } });
@@ -114,11 +116,12 @@ export function acpTurn(prompt, { cwd = "/workspace" } = {}) {
     ws.on("open", async () => {
       try {
         await call("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false } } });
-        ({ sessionId } = await call("session/new", { cwd, mcpServers: [] }));
-        const r = await call("session/prompt", { sessionId, prompt: [{ type: "text", text: prompt }] });
+        if (session) sessionId = await call("session/load", { sessionId: session, cwd, mcpServers: [] }).then(() => session, () => undefined);
+        if (!sessionId) ({ sessionId } = await call("session/new", { cwd, mcpServers: [] }));
+        const r = await call("session/prompt", { sessionId, prompt: typeof prompt === "string" ? [{ type: "text", text: prompt }] : prompt });
         clearTimeout(timer); ws.close();
         // Мост сам отличает ответ от промежуточных реплик; пустой ответ — это «сказать нечего». Без него — последняя реплика.
-        resolve({ text: r?._meta?.["opencomma/answer"] ?? text, stopReason: r?.stopReason });
+        resolve({ text: r?._meta?.["opencomma/answer"] ?? text, stopReason: r?.stopReason, sessionId });
       } catch (e) { clearTimeout(timer); ws.close(); reject(e); }
     });
   });
@@ -167,6 +170,7 @@ if (cmd === "daemon") {
       runJob(job).finally(() => running.delete(job.id));
     }
   }, 10_000);
+  void listen((prompt, session) => acpTurn(prompt, { session }));
   console.log(`[proactive] daemon for ${USER} -> ${ACP_URL}`);
 } else if (cmd === "list") {
   for (const j of [...load(), ...agentJobs()]) console.log(`${j.enabled ? "on " : "off"} ${j.id.padEnd(16)} ${j.cron.padEnd(14)} ${j.last ? `${j.last.at} ${j.last.ok ? "ok" : "ERR"}` : "-"}`);

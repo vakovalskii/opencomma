@@ -77,6 +77,8 @@ The agent works without step-by-step approvals: one turn may run up to 2 hours, 
 
 **Notifications** go to any messenger: a Telegram bot, any incoming webhook (Slack, Mattermost, Discord, Rocket.Chat, Bitrix24) or ntfy push. Copy `docs/ops/notify.env.example` to `secrets/notify/<user>.env`; check with `docker compose exec proactive-<user> node proactive.mjs notify-test`. Jobs with `"notify": true` (morning brief, observations) and every failed run are sent.
 
+**Talking in Telegram:** ask the agent to connect a bot and give it a token from @BotFather. Then send the bot text and photos, and the agent answers there. The bot listens only to your private chat.
+
 ## Install it with an agent
 
 Give this to Claude Code, Codex or any coding agent that has SSH access to a fresh VM:

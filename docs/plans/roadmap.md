@@ -118,6 +118,7 @@ The idea in one line: your own web UI, any harness under the hood; the infra (pr
 | ✅ | Steering in the cockpit; in-app notifications; reconnection that does not give up |
 | ✅ | npm audit clean: ws 8.23.4, Next.js 16.5.3, better-auth 1.7.32 |
 | ✅ | Onboarding in conversation ([onboarding.md](../reference/onboarding.md)); an interest becomes a watch at once; silent job runs stay silent |
+| ✅ | Two-way Telegram bot, connected by the agent itself |
 | ✅ | The browser container restarts when its window is closed |
 | ⬜ | Push notifications to a locked phone (web push) |
 | ⬜ | gost API unreachable for agents; WS limits; prompt injection from web pages |
