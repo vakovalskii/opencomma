@@ -127,6 +127,80 @@ code{overflow-wrap:anywhere;font-size:14px}
 </tbody></table></div>
 </section>
 
+<section id="split">
+<h2>Где проходит граница между двумя людьми</h2>
+<figure>
+<svg viewBox="0 0 1200 800" role="img" aria-label="Два человека на одной ВМ: у каждого своя сеть, агент, браузер и диски; между ними граница. Общие только вход web, выход egress, ядро ВМ и, если включён, вход ChatGPT"><g font-family="Inter,sans-serif" fill="currentColor">
+<rect x="40" y="80" width="1120" height="84" fill="#2e6f8e" fill-opacity="0.14" stroke="#2e6f8e" stroke-width="1"/>
+<text x="60" y="106" fill="currentColor" text-anchor="start" font-size="13" font-weight="600">ОБЩЕЕ · вход</text>
+<text x="60" y="128" fill="currentColor" text-anchor="start" font-size="13">Caddy → edge → web</text>
+<text x="60" y="148" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">web по логину решает, к чьему агенту вести; хранит токены обоих</text>
+<text x="290" y="34" fill="currentColor" text-anchor="middle" font-size="16" font-weight="600">Человек А</text>
+<rect x="40" y="220" width="500" height="372" fill="#3b8f5a" fill-opacity="0.06" stroke="#3b8f5a" stroke-width="2"/>
+<text x="298" y="244" fill="#3b8f5a" text-anchor="start" font-size="13" font-weight="600">сеть u-А · без выхода наружу</text>
+<rect x="56" y="260" width="226" height="120" fill="none" fill-opacity="1" stroke="#e3120b" stroke-width="2"/>
+<text x="68" y="282" fill="#e3120b" text-anchor="start" font-size="13" font-weight="600">harness-А</text>
+<text x="68" y="304" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">агент Codex</text>
+<text x="68" y="324" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">своё ядро: gVisor</text>
+<text x="68" y="344" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">порт виден только web</text>
+<text x="68" y="364" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">и внутри своей сети</text>
+<rect x="298" y="260" width="226" height="54" fill="none" fill-opacity="1" stroke="currentColor" stroke-width="1"/>
+<text x="310" y="282" fill="currentColor" text-anchor="start" font-size="13" font-weight="600">proactive-А</text>
+<text x="310" y="302" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">расписание, свой бот</text>
+<rect x="298" y="326" width="226" height="54" fill="none" fill-opacity="1" stroke="currentColor" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="310" y="348" fill="currentColor" text-anchor="start" font-size="13" font-weight="600">browser-А</text>
+<text x="310" y="368" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">без gVisor, ядро ВМ</text>
+<rect x="56" y="400" width="468" height="176" fill="none" fill-opacity="1" stroke="currentColor" stroke-width="1"/>
+<text x="68" y="422" fill="currentColor" text-anchor="start" font-size="13" font-weight="600">Диски А</text>
+<text x="68" y="448" fill="currentColor" text-anchor="start" font-size="13" opacity="0.85">• память и рабочие файлы</text>
+<text x="68" y="472" fill="currentColor" text-anchor="start" font-size="13" opacity="0.85">• история чатов и настройки Codex</text>
+<text x="68" y="496" fill="currentColor" text-anchor="start" font-size="13" opacity="0.85">• профиль браузера: входы на сайты</text>
+<text x="68" y="520" fill="currentColor" text-anchor="start" font-size="13" opacity="0.85">• расписание и журнал фоновых задач</text>
+<text x="68" y="556" fill="currentColor" text-anchor="start" font-size="12" opacity="0.6">подключены к контейнерам А; журнал задач читает и web *</text>
+<text x="910" y="34" fill="currentColor" text-anchor="middle" font-size="16" font-weight="600">Человек Б</text>
+<rect x="660" y="220" width="500" height="372" fill="#3b8f5a" fill-opacity="0.06" stroke="#3b8f5a" stroke-width="2"/>
+<text x="918" y="244" fill="#3b8f5a" text-anchor="start" font-size="13" font-weight="600">сеть u-Б · без выхода наружу</text>
+<rect x="676" y="260" width="226" height="120" fill="none" fill-opacity="1" stroke="#e3120b" stroke-width="2"/>
+<text x="688" y="282" fill="#e3120b" text-anchor="start" font-size="13" font-weight="600">harness-Б</text>
+<text x="688" y="304" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">агент Codex</text>
+<text x="688" y="324" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">своё ядро: gVisor</text>
+<text x="688" y="344" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">порт виден только web</text>
+<text x="688" y="364" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">и внутри своей сети</text>
+<rect x="918" y="260" width="226" height="54" fill="none" fill-opacity="1" stroke="currentColor" stroke-width="1"/>
+<text x="930" y="282" fill="currentColor" text-anchor="start" font-size="13" font-weight="600">proactive-Б</text>
+<text x="930" y="302" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">расписание, свой бот</text>
+<rect x="918" y="326" width="226" height="54" fill="none" fill-opacity="1" stroke="currentColor" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="930" y="348" fill="currentColor" text-anchor="start" font-size="13" font-weight="600">browser-Б</text>
+<text x="930" y="368" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">без gVisor, ядро ВМ</text>
+<rect x="676" y="400" width="468" height="176" fill="none" fill-opacity="1" stroke="currentColor" stroke-width="1"/>
+<text x="688" y="422" fill="currentColor" text-anchor="start" font-size="13" font-weight="600">Диски Б</text>
+<text x="688" y="448" fill="currentColor" text-anchor="start" font-size="13" opacity="0.85">• память и рабочие файлы</text>
+<text x="688" y="472" fill="currentColor" text-anchor="start" font-size="13" opacity="0.85">• история чатов и настройки Codex</text>
+<text x="688" y="496" fill="currentColor" text-anchor="start" font-size="13" opacity="0.85">• профиль браузера: входы на сайты</text>
+<text x="688" y="520" fill="currentColor" text-anchor="start" font-size="13" opacity="0.85">• расписание и журнал фоновых задач</text>
+<text x="688" y="556" fill="currentColor" text-anchor="start" font-size="12" opacity="0.6">подключены к контейнерам Б; журнал задач читает и web *</text>
+<line x1="600" y1="186" x2="600" y2="606" stroke="#e3120b" stroke-width="5"/>
+<rect x="548" y="300" width="104" height="92" fill="var(--bg)" stroke="#e3120b" stroke-width="2"/><text x="600" y="324" fill="#e3120b" text-anchor="middle" font-size="13" font-weight="600">ГРАНИЦА</text>
+<text x="600" y="344" fill="currentColor" text-anchor="middle" font-size="12">нет пути</text>
+<text x="600" y="361" fill="currentColor" text-anchor="middle" font-size="12">по имени, IP,</text>
+<text x="600" y="378" fill="currentColor" text-anchor="middle" font-size="12">через прокси</text>
+<rect x="40" y="636" width="1120" height="64" fill="#2e6f8e" fill-opacity="0.14" stroke="#2e6f8e" stroke-width="1"/>
+<text x="60" y="662" fill="currentColor" text-anchor="start" font-size="13" font-weight="600">ОБЩЕЕ · выход</text>
+<text x="60" y="684" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">egress: в интернет пропускает, во внутренние сети и к соседу нет</text>
+<rect x="40" y="716" width="550" height="64" fill="#2e6f8e" fill-opacity="0.14" stroke="#2e6f8e" stroke-width="1" stroke-dasharray="6 4"/>
+<text x="60" y="742" fill="currentColor" text-anchor="start" font-size="13" font-weight="600">ОБЩЕЕ · один вход ChatGPT, если включён *</text>
+<text x="60" y="764" fill="currentColor" text-anchor="start" font-size="12.5" opacity="0.8">лимиты на двоих; share-login видит папки Codex обоих, сети нет</text>
+<rect x="610" y="716" width="550" height="64" fill="#2e6f8e" fill-opacity="0.14" stroke="#2e6f8e" stroke-width="1"/>
+<text x="630" y="742" fill="currentColor" text-anchor="start" font-size="13" font-weight="600">ОБЩЕЕ · ядро ВМ и администратор</text>
+<text x="630" y="764" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">root на сервере может прочитать диски обоих</text>
+<g stroke="currentColor" fill="none" marker-end="url(#a)"><path d="M290 44V78"/><path d="M910 44V78"/><path d="M169 164V258"/><path d="M789 164V258"/><path d="M290 592V634"/><path d="M910 592V634"/></g>
+<text x="178" y="200" fill="currentColor" text-anchor="start" font-size="12">токен А</text>
+<text x="798" y="200" fill="currentColor" text-anchor="start" font-size="12">токен Б</text>
+</g></svg>
+<figcaption>Зелёное у каждого своё, синее общее. Красная линия — граница между агентами: она защищает людей от агентов друг друга, но не от взлома web и не от администратора сервера.</figcaption>
+</figure>
+</section>
+
 <section>
 <h2>Где изоляция заканчивается</h2>
 <div class="g">
