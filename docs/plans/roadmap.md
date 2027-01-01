@@ -117,6 +117,8 @@ The idea in one line: your own web UI, any harness under the hood; the infra (pr
 | ✅ | Photos in chat, image generation with progress, saving images, Home Screen icon (checked in iPhone emulation, not on a device) |
 | ✅ | Steering in the cockpit; in-app notifications; reconnection that does not give up |
 | ✅ | npm audit clean: ws 8.23.4, Next.js 16.5.3, better-auth 1.7.32 |
+| ✅ | Onboarding in conversation ([onboarding.md](../reference/onboarding.md)); an interest becomes a watch at once; silent job runs stay silent |
+| ✅ | The browser container restarts when its window is closed |
 | ⬜ | Push notifications to a locked phone (web push) |
 | ⬜ | gost API unreachable for agents; WS limits; prompt injection from web pages |
 | ⬜ | Automated test for steering and reconnection in `tests/` (checked by hand on 2027-01-01) |

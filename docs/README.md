@@ -14,6 +14,7 @@ Every document has frontmatter with `node_type`; links are typed.
 
 - [reference/architecture.md](reference/architecture.md) — how the pieces connect, isolation, where state lives
 - [reference/proactive.md](reference/proactive.md) — background jobs, where they write, notifications
+- [reference/onboarding.md](reference/onboarding.md) — getting to know the person in conversation, interests that become watches
 - [reference/harness-protocol.md](reference/harness-protocol.md) — the web UI protocol, adapters, switching harnesses
 - [services/](services/README.md) — one folder per service: web, egress, harness, edge
 - [decisions/](decisions/README.md) — architecture decision records (ADR)

@@ -30,4 +30,8 @@ updated: 2027-01-01
 - **The agent's shell environment is stripped** (`inherit = "core"`) — what it needs (`CDP_URL`, proxies) is listed in `set` by `harness/entrypoint.sh`.
 - **There is no git identity in the harness** — commits made by the web UI pass `-c user.name -c user.email`.
 - **Restarting the web container serves the old build, and a deploy request written during the restart is missed** — write `.deploy-request` again and watch `.deploy-status`.
+- **An empty final answer is an answer.** Codex emits `commentary` messages during a turn; taking "the last text" turned 12 of 13 silent checks into notifications like "Comparing dates…".
+- **Chromium exits when its window is closed, the container stays "Up"** and CDP does not answer — `EXIT_ON_APP_CLOSE=true` restarts the container.
+- **`docker cp` into a running gVisor container is not visible inside** — rebuild the image or mount a folder.
+- **A rule in `AGENTS.md` may be read and skipped.** What must happen next is printed by the command the agent has just run (`acquaint`).
 - **Restarting a harness kills its running turn** — first check that the last event in its sessions is `task_complete`. Use `--no-deps` when restarting only `proactive-<user>`.
