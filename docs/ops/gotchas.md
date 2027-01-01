@@ -4,7 +4,7 @@ title: Gotchas
 description: "What has already broken: binary WS frames, duplicate threads after revert, devDependencies in the build, password autofill, hydration, tests and uppercase."
 service: _platform
 status: active
-updated: 2026-10-29
+updated: 2027-01-01
 ---
 
 # Gotchas
@@ -21,3 +21,13 @@ updated: 2026-10-29
 - **`approval_policy = "on-request"` + full access means the model alone decides what to ask about.** On 2026-10-29 an agent deleted every session file on a vague "clean it all up" without a card. `codex/paddock.rules` (execpolicy, copied on every harness start) forces a card for `rm`, `rmdir`, `shred`, `truncate`, `git push/reset/clean`; `tests/destructive-approval.mjs` checks it. Commands hidden inside `python -c` or scripts still slip through.
 - **Deleting `~/.codex/sessions` under a running app-server breaks the open thread:** it can no longer write its rollout (`failed to project durable rollout … No such file or directory`) and vanishes after a reload. Restart the harness container.
 - **`approval_policy = "untrusted"` was removed in codex 0.165** — config writes with it fail; Settings no longer offers it.
+- **assistant-ui drops assistant image parts whose URL is not `https:`, `blob:` or `data:`** — harness file paths are passed with the prefix `https://harness.invalid` and stripped on display.
+- **assistant-ui blocks sending while a turn runs** — the cockpit sends the text itself (`turn/steer`).
+- **Set `ws.onclose` before waiting for `onopen`.** Otherwise a failed first reconnect attempt (the web container restarting) is also the last one.
+- **`ws.send()` on a closed socket loses the message silently** — check `readyState` and reject.
+- **Chrome 157: `scrollIntoView()` returns a Promise**, and an effect returning it crashes React ("i is not a function") — use a block body.
+- **Codex replaces `auth.json` by atomic rename** and the refresh token is single-use: neither a copy, nor a bind mount, nor a symlink shares a login, see [share-login.md](share-login.md).
+- **The agent's shell environment is stripped** (`inherit = "core"`) — what it needs (`CDP_URL`, proxies) is listed in `set` by `harness/entrypoint.sh`.
+- **There is no git identity in the harness** — commits made by the web UI pass `-c user.name -c user.email`.
+- **Restarting the web container serves the old build, and a deploy request written during the restart is missed** — write `.deploy-request` again and watch `.deploy-status`.
+- **Restarting a harness kills its running turn** — first check that the last event in its sessions is `task_complete`. Use `--no-deps` when restarting only `proactive-<user>`.

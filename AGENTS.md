@@ -1,4 +1,4 @@
-# Paddock — for agents
+# OpenComma — for agents
 
 Entry point to the project knowledge base: [docs/README.md](docs/README.md) (OntoShip: read the folder index first, then the document).
 What to do next: [docs/plans/roadmap.md](docs/plans/roadmap.md). Update an item's status in the same commit as the code.
@@ -6,4 +6,5 @@ What to do next: [docs/plans/roadmap.md](docs/plans/roadmap.md). Update an item'
 - Web UI: `web/` (it has its own self-deploy instructions in `web/AGENTS.md`).
 - Secrets live only in `secrets/` (in `.gitignore`). Docs say *where* a secret lives, never its value.
 - After changing the web UI, `tests/ui-tour.mjs` and `tests/grid-edges.mjs` must pass.
+- **Record every change in git and in this knowledge base, in the same commit**: a decision → `docs/decisions/`, a trap → `docs/ops/gotchas.md`, behaviour → `docs/reference/` or `docs/services/`, status → the roadmap. Nothing personal: no names, addresses, domains or user data.
 - New document: frontmatter with `node_type`, a line in its folder's `README.md`, and at least one link.

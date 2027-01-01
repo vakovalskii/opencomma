@@ -1,17 +1,17 @@
 ---
 node_type: plan
-title: Paddock — work plan
+title: OpenComma — work plan
 description: "Everything the owner asked for during the 2026-10-28/29 session: what is done, what is in progress, what is next, in what order and how it is verified."
 service: _platform
 status: active
-updated: 2026-10-29
+updated: 2027-01-01
 generated: { by: claude-code/opus-5-5, at: 2026-10-29T06:40:00Z }
 links:
   depends_on: [../reference/architecture.md, ../reference/harness-protocol.md]
   part_of: [README.md]
 ---
 
-# Paddock — work plan
+# OpenComma — work plan
 
 Tracking moved to GitHub issues: https://github.com/opencomma/opencomma/issues — this file is the narrative plan.
 
@@ -106,6 +106,20 @@ The idea in one line: your own web UI, any harness under the hood; the infra (pr
 | ⬜ 5.8 | **Fleet: harnesses on many VPSes, a hub with a permanent address** | the central server (web UI, login/2FA, registry, routing) is the only one with a permanent domain and IP. Runner nodes on any VPS (including ones without a public IP) connect to the hub themselves via an outbound tunnel with a registration token; a node hosts harness containers and its own egress. The hub picks a node for each user: a pool/subset by labels (region, GPU, "Russia only", client), health, load; draining and moving a user between nodes (volume export/import, 3.8). Details in architecture.md, section "Fleet" | |
 | ⬜ 5.7 | **Default harness from config** | a new user on NeuralDeep without ChatGPT: the web UI currently picks the model from `model/list` rather than from `model_provider` in config.toml — the test user ends up with a gpt model by default that they have no access to | bug |
 
+
+## 5a. OpenComma, December 2026 – January 2027
+
+| status | what |
+|---|---|
+| ✅ | Proactive jobs, the agent's own schedule, ontoship knowledge layer in `/workspace/me` |
+| ✅ | One cockpit, `/dot` removed; background threads folded in the chat list |
+| ✅ | A second user with an isolated network; optional shared ChatGPT login |
+| ✅ | Photos in chat, image generation with progress, saving images, Home Screen icon (checked in iPhone emulation, not on a device) |
+| ✅ | Steering in the cockpit; in-app notifications; reconnection that does not give up |
+| ✅ | npm audit clean: ws 8.23.4, Next.js 16.5.3, better-auth 1.7.32 |
+| ⬜ | Push notifications to a locked phone (web push) |
+| ⬜ | gost API unreachable for agents; WS limits; prompt injection from web pages |
+| ⬜ | Automated test for steering and reconnection in `tests/` (checked by hand on 2027-01-01) |
 
 ## 6. Deferred / outside this repo
 

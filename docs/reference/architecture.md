@@ -1,17 +1,17 @@
 ---
 node_type: reference
-title: Paddock architecture — how the pieces connect
+title: OpenComma architecture — how the pieces connect
 description: "How the browser, edge, web UI, harness containers and egress connect; what is isolated and why; data flows and where state lives."
 service: _platform
 status: active
-updated: 2026-10-29
+updated: 2027-01-01
 generated: { by: claude-code/opus-5-5, at: 2026-10-29T06:40:00Z }
 links:
   documents: [../../docker-compose.yml, ../../web/server.ts]
-  relates_to: [harness-protocol.md, ../services/README.md, ../plans/roadmap.md]
+  relates_to: [harness-protocol.md, proactive.md, ../services/README.md, ../plans/roadmap.md]
 ---
 
-# Paddock architecture — how the pieces connect
+# OpenComma architecture — how the pieces connect
 
 ## Why it is built this way
 
@@ -66,7 +66,7 @@ browser ──HTTPS/WS──▶ edge(nginx) ──▶ web(Next.js, WS bridge) �
 |---|---|---|
 | harness ↔ internet | `core` network with `internal: true`, the only way out is egress | a direct request fails |
 | harness ↔ LAN/host/docker0 | egress refuses private networks | curl to 192.168.x or the host is refused |
-| user ↔ user | own container, own volumes, own capability token | ⬜ shared `core` network, see roadmap 3.9 |
+| user ↔ user | own container, volumes, token and internal network `u-<user>` ([0006](../decisions/0006-network-per-user.md)) | by name, by IP and through egress the neighbour is unreachable |
 | web UI login | password 12+ chars and 2FA (TOTP: Authy etc.), rate limit per client IP (X-Forwarded-For from Traefik/edge, only private networks are trusted) | `tests/two-factor.mjs` |
 | browser ↔ harness | only the web UI holds the token; the WS bridge checks the cookie session and Origin | 401 without cookie, 403 from a foreign Origin |
 | web UI ↔ egress API | gost API only on `core` and behind a password known to the web UI | 401 from a harness |
@@ -78,7 +78,8 @@ browser ──HTTPS/WS──▶ edge(nginx) ──▶ web(Next.js, WS bridge) �
 |---|---|---|
 | `harness-home-<user>` | `~/.codex`: sessions, archive, config.toml, ChatGPT login, skills, Paddock tools (`paddock/tools/`) | harness; the web UI via its API |
 | `workspace-<user>` | `/workspace`: projects, images (`images/`), attachments (`.paddock/uploads/`) | harness |
-| `web-data` | `auth.db`: web UI users and sessions | web |
+| `proactive-<user>` | jobs and the answers of their runs, see [proactive.md](proactive.md) | proactive |
+| `web-data` | `auth.db`: web UI users and sessions, turn metrics, read notifications | web |
 | `web-builds` | current and previous web UI builds | supervisor |
 | `secrets/` (directory on the host) | harness tokens, `web.env`, `egress/gost.yaml` with proxy passwords | admin; the web UI (proxies via the gost API) |
 

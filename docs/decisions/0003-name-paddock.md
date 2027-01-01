@@ -3,8 +3,10 @@ node_type: decision
 title: The name — Paddock
 description: "Why the project is called Paddock and not codex-hub."
 service: _platform
-status: active
-updated: 2026-10-29
+status: superseded
+updated: 2027-01-01
+links:
+  superseded_by: [0004-name-opencomma.md]
 ---
 
 # The name — Paddock
