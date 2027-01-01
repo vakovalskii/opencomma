@@ -1,0 +1,7 @@
+#!/bin/bash
+# Автозапуск браузера. Закрыли окно или Chromium упал — открываем снова, вход на сайты остаётся в профиле.
+# Штатный EXIT_ON_APP_CLOSE под gVisor не годится: ему нужен /proc/locks, которого там нет.
+while true; do
+  wrapped-chromium ${CHROME_CLI}
+  sleep 2
+done

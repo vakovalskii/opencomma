@@ -120,6 +120,7 @@ The idea in one line: your own web UI, any harness under the hood; the infra (pr
 | ✅ | Onboarding in conversation ([onboarding.md](../reference/onboarding.md)); an interest becomes a watch at once; silent job runs stay silent |
 | ✅ | Two-way Telegram bot, connected by the agent itself |
 | ✅ | The browser container restarts when its window is closed |
+| ✅ | Browsers under gVisor; encrypted daily backup to a NAS ([backup.md](../ops/backup.md)) |
 | ⬜ | Push notifications to a locked phone (web push) |
 | ⬜ | gost API unreachable for agents; WS limits; prompt injection from web pages |
 | ⬜ | Automated test for steering and reconnection in `tests/` (checked by hand on 2027-01-01) |

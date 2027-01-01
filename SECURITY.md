@@ -24,7 +24,7 @@
 | agent container | gVisor (`runsc`), uid 1000, `cap_drop: ALL`, `no-new-privileges`, CPU, memory and pids limits, no Docker socket, only its own token mounted |
 | network | harnesses live on an `internal` network with no route out; the only exit is `egress` (gost), which refuses LAN, host and cloud metadata (`169.254.169.254`) |
 | per-user network | each user's harness, background jobs and browser sit only on their own internal network `u-<user>`, shared with nobody but web and egress; agents of different users cannot even resolve each other |
-| browser container | `cap_drop: ALL` plus the four capabilities s6 needs, pids limit; web strips cookies, `Authorization` and `X-Forwarded-*` before proxying to it |
+| browser container | gVisor, `cap_drop: ALL` plus the six capabilities s6 needs, pids limit; web strips cookies, `Authorization` and `X-Forwarded-*` before proxying to it |
 | model traffic vs browsing | two exits: models via `:8080`, the browser via `:8081` (home or residential IP), so a browser ban does not touch the model and the other way round |
 | secrets | `secrets/` is `chmod 700`, outside git; the agent never sees web secrets, other users' tokens or the gost API password |
 | destructive commands | `harness/opencomma.rules` (execpolicy) blocks `rm -rf`, force-push and similar even without approvals; the agent is told not to send, pay, delete or push without an explicit "yes" |
@@ -37,7 +37,7 @@ An independent code review plus checks against the live server. Status after the
 | # | severity | finding | status |
 |---|---|---|---|
 | 1 | critical | every container shared one network: any agent could open another user's browser (CDP and KasmVNC have no auth) | **fixed**: per-user network `u-<user>`; checked live, a stranger container gets no connection |
-| 2 | high | browser container ran with default capabilities | **fixed**: `cap_drop: ALL` + minimal set, pids limit. Open: gVisor for Chromium, pinned image digest |
+| 2 | high | browser container ran with default capabilities | **fixed**: `cap_drop: ALL` + minimal set, pids limit, gVisor. Open: pinned image digest |
 | 3 | high | the admin's agent had the web source mounted read-write, so a prompt injection could rewrite the server and take over all users | **fixed**: mounted read-only |
 | 4 | medium | an agent could call the login API directly with a spoofed `X-Forwarded-For` and skip the rate limit | **fixed**: `/api/auth` only from edge (checked live: 403 from the agent network); edge sets `X-Forwarded-Proto` itself |
 | 5 | medium | the gost admin API (`:18080`) is reachable from agent containers behind basic auth | open: move the API to a web-and-egress-only network; never keep the example password |

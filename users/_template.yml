@@ -41,7 +41,7 @@ services:
       OPENCOMMA_USER: __USER__
       # Уведомления в мессенджер идут наружу через egress
       HTTPS_PROXY: http://egress:8080
-      NO_PROXY: harness-__USER__,localhost
+      NO_PROXY: harness-__USER__,browser-__USER__,localhost
       NODE_USE_ENV_PROXY: "1"
     # Каналы уведомлений (Telegram-бот, вебхук, ntfy): secrets/notify/__USER__.env, см. docs/ops/notify.env.example
     env_file:
@@ -64,25 +64,26 @@ services:
   browser-__USER__:
     image: lscr.io/linuxserver/chromium:latest
     profiles: [browser]
+    runtime: ${HARNESS_RUNTIME:-runc}   # чужие страницы — тоже под gVisor; закрытое окно поднимает browser/autostart
     environment:
       PUID: "1000"
       PGID: "1000"
       SUBFOLDER: /browser/     # экран браузера открывается в морде: https://<домен>/browser/ (под логином)
       TZ: Europe/Moscow
-      EXIT_ON_APP_CLOSE: "true"   # закрыли окно или Chromium упал — контейнер перезапустится, профиль в томе цел
       CHROME_CLI: --remote-debugging-port=9222 --proxy-server=http://${BROWSER_PROXY:-egress:8080}
       CDP_PUBLIC: browser-__USER__:9223   # агент подключается к CDP по http://browser-__USER__:9223
     volumes:
       - browser-__USER__:/config
       - ./browser/cdp-forward.py:/opt/cdp-forward.py:ro
       - ./browser/services.d:/custom-services.d:ro
+      - ./browser/autostart:/config/.config/labwc/autostart:ro
     networks: [u-__USER__]
     shm_size: 1g
     mem_limit: 2g
     pids_limit: 512
-    # Браузер рендерит чужие страницы: без лишних прав. s6 в образе стартует root и опускается до PUID — ему нужны эти четыре.
+    # Браузер рендерит чужие страницы: без лишних прав. s6 в образе стартует root и опускается до PUID — ему нужны эти шесть.
     cap_drop: [ALL]
-    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER]
+    cap_add: [CHOWN, SETUID, SETGID, DAC_OVERRIDE, FOWNER, KILL]
     restart: unless-stopped
 
 networks:

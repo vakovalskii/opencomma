@@ -119,7 +119,7 @@ code{overflow-wrap:anywhere;font-size:14px}
 <tbody>
 <tr><td class="k">harness-&lt;user&gt;</td><td>Codex CLI, ACP-шлюз, навыки, база знаний</td><td>только u-&lt;user&gt;</td><td>gVisor, без прав, 3 ГБ</td></tr>
 <tr><td>proactive-&lt;user&gt;</td><td>расписание, Telegram-бот, журнал запусков</td><td>только u-&lt;user&gt;</td><td>без прав, 128 МБ</td></tr>
-<tr><td>browser-&lt;user&gt;</td><td>Chromium с постоянным профилем</td><td>только u-&lt;user&gt;</td><td>без gVisor, пять прав для запуска, 2 ГБ</td></tr>
+<tr><td>browser-&lt;user&gt;</td><td>Chromium с постоянным профилем</td><td>только u-&lt;user&gt;</td><td>gVisor, шесть прав для запуска, 2 ГБ</td></tr>
 <tr><td>web</td><td>интерфейс, вход, 2FA, мост к агентам</td><td>core и все u-*</td><td>без прав; хранит токены агентов</td></tr>
 <tr><td>egress</td><td>прокси-цепочка, правила закрытых адресов</td><td>core, outside и все u-*</td><td>без прав, 128 МБ</td></tr>
 <tr><td>edge</td><td>nginx перед web, слушает только localhost ВМ</td><td>core и outside</td><td>конфиг только на чтение</td></tr>
@@ -149,7 +149,7 @@ code{overflow-wrap:anywhere;font-size:14px}
 <text x="310" y="302" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">расписание, свой бот</text>
 <rect x="298" y="326" width="226" height="54" fill="none" fill-opacity="1" stroke="currentColor" stroke-width="1" stroke-dasharray="4 3"/>
 <text x="310" y="348" fill="currentColor" text-anchor="start" font-size="13" font-weight="600">browser-А</text>
-<text x="310" y="368" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">без gVisor, ядро ВМ</text>
+<text x="310" y="368" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">тоже под gVisor</text>
 <rect x="56" y="400" width="468" height="176" fill="none" fill-opacity="1" stroke="currentColor" stroke-width="1"/>
 <text x="68" y="422" fill="currentColor" text-anchor="start" font-size="13" font-weight="600">Диски А</text>
 <text x="68" y="448" fill="currentColor" text-anchor="start" font-size="13" opacity="0.85">• память и рабочие файлы</text>
@@ -171,7 +171,7 @@ code{overflow-wrap:anywhere;font-size:14px}
 <text x="930" y="302" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">расписание, свой бот</text>
 <rect x="918" y="326" width="226" height="54" fill="none" fill-opacity="1" stroke="currentColor" stroke-width="1" stroke-dasharray="4 3"/>
 <text x="930" y="348" fill="currentColor" text-anchor="start" font-size="13" font-weight="600">browser-Б</text>
-<text x="930" y="368" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">без gVisor, ядро ВМ</text>
+<text x="930" y="368" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">тоже под gVisor</text>
 <rect x="676" y="400" width="468" height="176" fill="none" fill-opacity="1" stroke="currentColor" stroke-width="1"/>
 <text x="688" y="422" fill="currentColor" text-anchor="start" font-size="13" font-weight="600">Диски Б</text>
 <text x="688" y="448" fill="currentColor" text-anchor="start" font-size="13" opacity="0.85">• память и рабочие файлы</text>
@@ -191,7 +191,7 @@ code{overflow-wrap:anywhere;font-size:14px}
 <text x="60" y="742" fill="currentColor" text-anchor="start" font-size="13" font-weight="600">ОБЩЕЕ · один вход ChatGPT, если включён *</text>
 <text x="60" y="764" fill="currentColor" text-anchor="start" font-size="12.5" opacity="0.8">лимиты на двоих; share-login видит папки Codex обоих, сети нет</text>
 <rect x="610" y="716" width="550" height="64" fill="#2e6f8e" fill-opacity="0.14" stroke="#2e6f8e" stroke-width="1"/>
-<text x="630" y="742" fill="currentColor" text-anchor="start" font-size="13" font-weight="600">ОБЩЕЕ · ядро ВМ и администратор</text>
+<text x="630" y="742" fill="currentColor" text-anchor="start" font-size="13" font-weight="600">ОБЩЕЕ · сервер и администратор</text>
 <text x="630" y="764" fill="currentColor" text-anchor="start" font-size="13" opacity="0.8">root на сервере может прочитать диски обоих</text>
 <g stroke="currentColor" fill="none" marker-end="url(#a)"><path d="M290 44V78"/><path d="M910 44V78"/><path d="M169 164V258"/><path d="M789 164V258"/><path d="M290 592V634"/><path d="M910 592V634"/></g>
 <text x="178" y="200" fill="currentColor" text-anchor="start" font-size="12">токен А</text>
@@ -205,7 +205,7 @@ code{overflow-wrap:anywhere;font-size:14px}
 <h2>Где изоляция заканчивается</h2>
 <div class="g">
   <div class="p"><b>Чужой текст может уговорить агента</b><span>У него есть интернет и ваши сессии в браузере. Контейнер защищает сервер и соседей, но не данные, которые вы сами дали агенту.</span></div>
-  <div class="p"><b>Браузер без gVisor</b><span>Chromium делит ядро с ВМ. Взлом браузера опаснее взлома контейнера агента.</span></div>
+  <div class="p"><b>Песочница Chromium выключена</b><span>Так собран образ. Поэтому от взломанной страницы защищают gVisor и отдельная сеть.</span></div>
   <div class="p"><b>web знает всех</b><span>В нём токены всех агентов, поэтому вход и 2FA — самое важное место.</span></div>
   <div class="p"><b>API прокси виден агентам</b><span>Управление egress доступно из сети агента, защищено паролем. Закрыть его по сети ещё предстоит.</span></div>
   <div class="p"><b>Telegram равен доступу</b><span>Кто владеет аккаунтом Telegram, тот пишет агенту. Включите там двухэтапный вход. Токен бота агент может прочитать.</span></div>

@@ -19,6 +19,9 @@ links:
 - Built-in: `proactive/builtin-jobs.json` (bootstrap, sources, observe, morning, curate). Text and schedule are updated with the image, on/off is the user's.
 - The agent's own: it writes `/workspace/.opencomma/schedule.json`; at most 10 jobs, at most once an hour each. Shown as `agent-<id>`.
 
+Runs that have nothing to do are skipped before the model is called: `bootstrap` when the knowledge base exists, `sources` when there are
+no new exports, no Bitrix24 data and no Telegram tab in the browser.
+
 ## Where it writes
 
 | what | where |

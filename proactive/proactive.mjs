@@ -10,7 +10,7 @@
 //
 // Состояние: $PROACTIVE_DATA/jobs.json (задачи) и runs/<id>/<ts>.md (ответы). Встроенные задачи —
 // builtin-jobs.json, кладутся при первом запуске.
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { notify, channels } from "./notify.mjs";
 import { listen } from "./telegram.mjs";
 import { join, dirname } from "node:path";
@@ -129,6 +129,20 @@ export function acpTurn(prompt, { cwd = "/workspace", session = null } = {}) {
 
 const PREAMBLE = readFileSync(join(here, "preamble.md"), "utf8");
 
+// Встроенным задачам без работы модель не нужна: каждый пустой запуск тратит лимит человека. Сомневаемся — запускаем.
+async function idle(job) {
+  if (!job.builtin) return false;
+  if (job.id === "bootstrap") return existsSync("/workspace/me/AGENTS.md"); // база есть, её чинит ночная curate
+  if (job.id !== "sources") return false;
+  if (existsSync("/workspace/sources/bitrix24")) return false; // вебхук задан у харнесса, отсюда виден только результат
+  for (const d of ["chatgpt", "telegram"])
+    try { if (readdirSync(`/workspace/inbox/${d}`).some((f) => f.endsWith(".json"))) return false; } catch {}
+  try {
+    const r = await fetch(`http://browser-${USER}:9223/json/list`, { signal: AbortSignal.timeout(5000) });
+    return !(await r.json()).some((t) => /^https:\/\/web\.telegram\.org\//.test(t.url ?? ""));
+  } catch { return true; } // браузера нет
+}
+
 async function runJob(job) {
   const started = new Date();
   console.log(`[proactive] run ${job.id}`);
@@ -167,7 +181,7 @@ if (cmd === "daemon") {
     for (const job of [...load(), ...agentJobs()]) {
       if (!job.enabled || running.has(job.id) || !cronMatch(job.cron, now)) continue;
       running.add(job.id);
-      runJob(job).finally(() => running.delete(job.id));
+      idle(job).then((skip) => (skip ? console.log(`[proactive] skip ${job.id}: nothing to do`) : runJob(job))).finally(() => running.delete(job.id));
     }
   }, 10_000);
   void listen((prompt, session) => acpTurn(prompt, { session }));

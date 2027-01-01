@@ -11,3 +11,4 @@ updated: 2027-01-01
 - [add-user.md](add-user.md) — add a user
 - [share-login.md](share-login.md) — one ChatGPT login for several users
 - [gotchas.md](gotchas.md) — pitfalls we have already hit
+- [backup.md](backup.md) — encrypted daily copy to a NAS, restore
