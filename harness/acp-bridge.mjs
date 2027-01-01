@@ -3,7 +3,7 @@
 // Снаружи — Agent Client Protocol (JSON-RPC, одна строка = одно WS-сообщение): его говорят Zed, JetBrains, bb, Orca,
 // opencomma-acp (stdio) и фоновые задачи proactive. Внутри — родной протокол Codex app-server (ws://127.0.0.1:4500),
 // тот же, что у веба. Сторонний адаптер не нужен: он отстаёт от ядра (codex-acp 0.16 падал на новых уровнях reasoning).
-// ACP-сессия = тред Codex, поэтому разговор из IDE виден и в Dot, а память и онтология общие.
+// ACP-сессия = тред Codex, поэтому разговор из IDE виден и в кокпите, а память и онтология общие.
 // Авторизация: Authorization: Bearer <токен из ACP_TOKEN_FILE>.
 import { readFileSync } from "node:fs";
 import WebSocket, { WebSocketServer } from "ws";
@@ -15,7 +15,7 @@ const APP = process.env.APP_SERVER_URL ?? "ws://127.0.0.1:4500";
 const CWD = process.env.ACP_CWD ?? "/workspace";
 const TURN_CAP_MS = 2 * 60 * 60_000;
 
-// Модель как в Dot: дефолтная, предпоследний уровень reasoning.
+// Модель как в кокпите: дефолтная, предпоследний уровень reasoning.
 function pickModel(list) {
   const ms = list.filter((m) => !m.hidden);
   const m = ms.find((x) => x.isDefault) ?? ms[0];
@@ -71,7 +71,7 @@ wss.on("connection", (client) => {
       return msg.error ? p.rej(new Error(msg.error.message)) : p.res(msg.result);
     }
     if (msg.method && msg.id !== undefined) {
-      // approval_policy=never — запросов быть не должно; если пришёл, решает человек в Dot, здесь отказ
+      // approval_policy=never — запросов быть не должно; если пришёл, решает человек в кокпите, здесь отказ
       return app.send(JSON.stringify({ id: msg.id, result: { decision: "decline" } }));
     }
     const p = msg.params ?? {};

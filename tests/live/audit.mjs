@@ -56,7 +56,7 @@ async function connect() {
   return c;
 }
 
-// Модель как в Dot: дефолтная/топовая, предпоследний уровень reasoning.
+// Модель как в кокпите: дефолтная/топовая, предпоследний уровень reasoning.
 function pickModel(list) {
   const m = list.find((x) => x.isDefault) ?? list[0];
   const efforts = (m.supportedReasoningEfforts ?? []).map((e) => e.reasoningEffort ?? e);
