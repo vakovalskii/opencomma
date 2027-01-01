@@ -88,6 +88,8 @@ wss.on("connection", (client) => {
         return;
       case "item/completed": {
         const it = p.item;
+        // Ответ хода — реплика не с phase "commentary". Пустая тоже ответ: агенту нечего сказать.
+        if (it?.type === "agentMessage" && it.phase !== "commentary" && turns.has(sid)) turns.get(sid).answer = it.text ?? "";
         if (!TOOL_ITEMS.has(it?.type)) return;
         const text = it.aggregatedOutput ?? (it.savedPath ? `saved: ${it.savedPath}` : "");
         return update(sid, {
@@ -104,7 +106,9 @@ wss.on("connection", (client) => {
         clearTimeout(t.timer);
         turns.delete(sid);
         const st = p.turn?.status;
-        return out({ id: t.acpId, result: { stopReason: st === "interrupted" ? "cancelled" : "end_turn" } });
+        // Упавший ход (лимит, сеть) — ошибка, а не пустой ответ: иначе фоновая задача сочтёт его за «сказать нечего».
+        if (st === "failed") return out({ id: t.acpId, error: { code: -32603, message: p.turn.error?.message ?? "turn failed" } });
+        return out({ id: t.acpId, result: { stopReason: st === "interrupted" ? "cancelled" : "end_turn", _meta: { "opencomma/answer": t.answer ?? "" } } });
       }
     }
   });

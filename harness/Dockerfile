@@ -21,6 +21,7 @@ RUN chmod +x /opt/acp/skills/ontoship/ontoship.py /opt/acp/skills/kb-search/gitm
  && ln -s /opt/acp/skills/kb-search/gitmark.py /usr/local/bin/gitmark
 ENV ONTOSHIP_ROOT=/workspace/me
 COPY importers /opt/opencomma/importers
+COPY --chmod=755 acquaint.mjs /usr/local/bin/acquaint
 COPY config.toml opencomma.rules AGENTS.md /opt/codex/
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 # ESM не смотрит в NODE_PATH: ws для моста ставим рядом с ним.

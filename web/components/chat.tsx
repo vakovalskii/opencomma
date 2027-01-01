@@ -15,6 +15,7 @@ import type { Model, Selection } from "./model-picker";
 import { CWD, Pane, type PaneCommand, type PaneHandle, type PaneState } from "./pane";
 import { Settings, type LoginEvent } from "./settings";
 import { Sidebar, type ThreadInfo } from "./sidebar";
+import { saveClientInfo } from "@/lib/client-info";
 import { backgroundJob } from "@/lib/background";
 import { Bell, NotificationsView, useNotifications, type Notice } from "./notifications";
 import { SectionView, type Section } from "./sections";
@@ -109,6 +110,14 @@ function Workspace({ email }: { email: string }) {
     }));
   }, []);
 
+  // Самый первый запуск: чатов ещё нет и агент ни о чём не спрашивал (harness/acquaint.mjs) — пустой чат начинается со знакомства.
+  const [firstRun, setFirstRun] = useState(false);
+  const checkFirstRun = useCallback(async (c: CodexClient) => {
+    const { data } = await c.request("thread/list", { limit: 100, sortKey: "updated_at" });
+    if (data.some((x: any) => !backgroundJob(x.preview))) return;
+    await c.request("fs/readFile", { path: `${CWD}/.opencomma/acquaint.json` }).catch(() => setFirstRun(true));
+  }, []);
+
   const loadAccount = useCallback(async () => {
     const c = client.current!;
     const [rl, acc] = await Promise.all([
@@ -195,6 +204,10 @@ function Workspace({ email }: { email: string }) {
         setConnected(true);
         const [list] = await Promise.all([c.request("model/list", {}), loadAccount(), loadThreads(), loadNeuralDeep().catch(() => 0)]);
         void refreshTools((m, p) => c.request(m, p)).catch(() => {});
+        if (first) {
+          void checkFirstRun(c).catch(() => {});
+          void saveClientInfo((m, p) => c.request(m, p)).catch(() => {});
+        }
         const ms: Model[] = list.data.filter((m: any) => !m.hidden);
         setModels(ms);
         const sel = store.get<Selection | null>("paddock.selection", null);
@@ -216,7 +229,7 @@ function Workspace({ email }: { email: string }) {
       closed = true;
       client.current?.close();
     };
-  }, [onNotification, onServerRequest, loadThreads, loadAccount, loadNeuralDeep, handles]);
+  }, [onNotification, onServerRequest, loadThreads, loadAccount, loadNeuralDeep, checkFirstRun, handles]);
 
   // Стабильные обработчики на каждое окно — чтобы memo(Pane) не перерисовывал соседей на каждый кусок стрима.
   const onFocus = useMemo(() => Array.from({ length: PANES }, (_, i) => () => i !== activeRef.current && setActivePane(i)), []);
@@ -530,6 +543,7 @@ function Workspace({ email }: { email: string }) {
                   title={titleOf(states[i].threadId)}
                   active={i === activePane}
                   compact={layout !== 1}
+                  firstRun={firstRun && !threads.some((th) => !th.background)}
                   closable={layout !== 1}
                   onFocus={onFocus[i]}
                   onClose={onClose[i]}

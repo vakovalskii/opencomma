@@ -117,7 +117,8 @@ export function acpTurn(prompt, { cwd = "/workspace" } = {}) {
         ({ sessionId } = await call("session/new", { cwd, mcpServers: [] }));
         const r = await call("session/prompt", { sessionId, prompt: [{ type: "text", text: prompt }] });
         clearTimeout(timer); ws.close();
-        resolve({ text, stopReason: r?.stopReason });
+        // Мост сам отличает ответ от промежуточных реплик; пустой ответ — это «сказать нечего». Без него — последняя реплика.
+        resolve({ text: r?._meta?.["opencomma/answer"] ?? text, stopReason: r?.stopReason });
       } catch (e) { clearTimeout(timer); ws.close(); reject(e); }
     });
   });
@@ -134,7 +135,7 @@ async function runJob(job) {
     out = { ok: true, ...r };
   } catch (e) { out = { ok: false, text: String(e.message ?? e) }; }
   // «Нового нет» человека не касается: ни в колокольчик приложения, ни в мессенджер. Свои задачи показываем всегда.
-  const quiet = out.ok && /^[^\p{L}]*нового нет/iu.test(out.text);
+  const quiet = out.ok && (!out.text.trim() || /^[^\p{L}]*нового нет/iu.test(out.text));
   const show = out.ok && !quiet && (job.notify || !job.builtin);
   const dir = join(DATA, "runs", job.id);
   mkdirSync(dir, { recursive: true });

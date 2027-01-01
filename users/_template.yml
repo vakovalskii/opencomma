@@ -69,6 +69,7 @@ services:
       PGID: "1000"
       SUBFOLDER: /browser/     # экран браузера открывается в морде: https://<домен>/browser/ (под логином)
       TZ: Europe/Moscow
+      EXIT_ON_APP_CLOSE: "true"   # закрыли окно или Chromium упал — контейнер перезапустится, профиль в томе цел
       CHROME_CLI: --remote-debugging-port=9222 --proxy-server=http://${BROWSER_PROXY:-egress:8080}
       CDP_PUBLIC: browser-__USER__:9223   # агент подключается к CDP по http://browser-__USER__:9223
     volumes:

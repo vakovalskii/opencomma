@@ -22,6 +22,7 @@ import { Approval, AssistantMessage, UserEditComposer, UserMessage } from "./mes
 import { ModelPicker, type Model, type Selection } from "./model-picker";
 import { ImageEditor } from "./image-editor";
 import { SessionTools } from "./tools";
+import { Welcome } from "./welcome";
 import { StatusBar, type RateLimits, type TokenUsage } from "./status-bar";
 
 export const CWD = "/workspace";
@@ -70,7 +71,7 @@ async function loadServerMeta(ids: string[]) {
   for (const [id, m] of Object.entries((r?.turns ?? {}) as Record<string, TurnMeta>)) meta.current[id] = { ...m, ...meta.current[id] };
 }
 
-export const Pane = memo(function Pane({ handleRef, api, connected, models, ndModels, defaultSel, limits, command, title, active, compact, closable,
+export const Pane = memo(function Pane({ handleRef, api, connected, models, ndModels, defaultSel, limits, command, title, active, compact, firstRun, closable,
   onFocus, onClose, onState, onThreadsChanged, onGrip }: {
   handleRef: Ref<PaneHandle>;
   api: Api;
@@ -83,6 +84,7 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
   title: string | null;
   active: boolean;
   compact: boolean;
+  firstRun: boolean;
   closable: boolean;
   onFocus: () => void;
   onClose: () => void;
@@ -718,6 +720,10 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
     c.setText(cur ? `${t("Draw a picture")}: ${cur}` : `${t("Draw a picture")}: `);
     paneRef.current?.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus();
   };
+  const draftText = (text: string) => {
+    runtime.thread.composer.setText(text);
+    paneRef.current?.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus();
+  };
   const sendButton = "grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[var(--accent)] to-[var(--accent-2)] text-black shadow-[0_0_18px_-4px_var(--accent)] transition-opacity disabled:opacity-30 disabled:shadow-none";
   const composer = (
     <div className="relative space-y-2">
@@ -860,7 +866,11 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
             </>
           ) : empty ? (
             <div className={`glow flex flex-1 flex-col items-center justify-center px-4 ${compact ? "pb-6" : "pb-24"}`}>
-              <h1 className={`mb-5 text-center font-semibold tracking-tight ${compact ? "text-xl" : "text-2xl md:text-[28px]"}`}>{t("Where were we,")}</h1>
+              {firstRun ? (
+                <Welcome disabled={!connected} onMeet={() => void startTurn(t("Let's get acquainted"))} onDraft={draftText} />
+              ) : (
+                <h1 className={`mb-5 text-center font-semibold tracking-tight ${compact ? "text-xl" : "text-2xl md:text-[28px]"}`}>{t("Where were we,")}</h1>
+              )}
               <div className={`w-full ${compact ? "max-w-xl" : "max-w-3xl"}`}>{composer}</div>
             </div>
           ) : (
