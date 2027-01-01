@@ -79,7 +79,7 @@ wss.on("connection", (client) => {
     if (!sid) return;
     switch (msg.method) {
       case "item/agentMessage/delta":
-        return update(sid, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: p.delta } });
+        return update(sid, { sessionUpdate: "agent_message_chunk", messageId: p.itemId, content: { type: "text", text: p.delta } });
       case "item/reasoning/summaryTextDelta":
         return update(sid, { sessionUpdate: "agent_thought_chunk", content: { type: "text", text: p.delta } });
       case "item/started":

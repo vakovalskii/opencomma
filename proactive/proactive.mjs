@@ -78,7 +78,7 @@ export function acpTurn(prompt, { cwd = "/workspace" } = {}) {
   return new Promise((resolve, reject) => {
     const token = readFileSync(TOKEN_FILE, "utf8").trim();
     const ws = new WebSocket(ACP_URL, { headers: { Authorization: `Bearer ${token}` } });
-    let id = 0, text = "", fresh = true, sessionId;
+    let id = 0, text = "", fresh = true, messageId, sessionId;
     const pending = new Map();
     const call = (method, params) => new Promise((res, rej) => {
       const n = ++id;
@@ -92,11 +92,15 @@ export function acpTurn(prompt, { cwd = "/workspace" } = {}) {
         const p = pending.get(msg.id); pending.delete(msg.id);
         msg.error ? p.rej(new Error(msg.error.message)) : p.res(msg.result);
       } else if (msg.method === "session/update") {
-        // Только основной тред (подагенты шлют свои куски) и только текст после последнего инструмента: это и есть ответ.
+        // Только основной тред (подагенты шлют свои куски) и только последняя реплика: это и есть ответ.
         if (msg.params?.sessionId !== sessionId) return;
         const u = msg.params?.update;
         if (u?.sessionUpdate === "tool_call") fresh = true;
-        if (u?.sessionUpdate === "agent_message_chunk" && u.content?.type === "text") { text = fresh ? u.content.text : text + u.content.text; fresh = false; }
+        if (u?.sessionUpdate === "agent_message_chunk" && u.content?.type === "text") {
+          if (u.messageId !== messageId) { fresh = true; messageId = u.messageId; } // новая реплика: прежняя была промежуточной
+          text = fresh ? u.content.text : text + u.content.text;
+          fresh = false;
+        }
       } else if (msg.method === "session/request_permission" && msg.id !== undefined) {
         // Без человека: только то, что разрешено один раз и не «навсегда»; иначе отказ — агент спросит в инбоксе.
         const opts = msg.params?.options ?? [];
