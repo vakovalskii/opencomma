@@ -15,13 +15,17 @@ const APP = process.env.APP_SERVER_URL ?? "ws://127.0.0.1:4500";
 const CWD = process.env.ACP_CWD ?? "/workspace";
 const TURN_CAP_MS = 2 * 60 * 60_000;
 
-// Модель как в кокпите: дефолтная, предпоследний уровень reasoning.
-function pickModel(list) {
-  const ms = list.filter((m) => !m.hidden);
-  const m = ms.find((x) => x.isDefault) ?? ms[0];
-  if (!m) return {};
-  const e = (m.supportedReasoningEfforts ?? []).map((x) => x.reasoningEffort ?? x);
-  return { model: m.model, effort: e.length > 1 ? e[e.length - 2] : e[0] };
+function pickModel(list, config) {
+  // A custom provider's models need not appear in model/list. Let Codex apply its own config.
+  if (config?.model_provider && config.model_provider !== "openai") return {};
+  const models = list.filter((m) => !m.hidden);
+  const configured = models.find((m) => m.model === config?.model);
+  const model = configured ?? models.find((m) => m.isDefault) ?? models[0];
+  if (!model) return {};
+  const efforts = model.supportedReasoningEfforts ?? [];
+  const effort = config?.model_reasoning_effort;
+  const supported = configured && efforts.some((e) => (e.reasoningEffort ?? e) === effort);
+  return { model: model.model, effort: supported ? effort : model.defaultReasoningEffort };
 }
 
 const toolKind = (it) =>
@@ -50,7 +54,8 @@ wss.on("connection", (client) => {
       try {
         await call("initialize", { clientInfo: { name: "opencomma-acp", title: "OpenComma ACP", version: "0.2.0" } });
         app.send(JSON.stringify({ method: "initialized" }));
-        sel = pickModel((await call("model/list", {})).data ?? []);
+        const [models, config] = await Promise.all([call("model/list", {}), call("config/read", {}).catch(() => null)]);
+        sel = pickModel(models.data ?? [], config?.config);
         res();
       } catch (e) { rej(e); }
     });
@@ -170,4 +175,4 @@ wss.on("connection", (client) => {
   app.on("close", () => client.close());
 });
 
-console.log(`acp-bridge: ws://0.0.0.0:${port} (ACP) -> ${APP} (Codex app-server)`);
+wss.on("listening", () => console.log(`acp-bridge: ws://0.0.0.0:${wss.address().port} (ACP) -> ${APP} (Codex app-server)`));

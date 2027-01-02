@@ -54,6 +54,8 @@ The **Paddock protocol** is the minimal common set the web UI already uses:
 The adapter lives **in the web UI** (TypeScript) and translates the harness's native protocol into this set.
 Whatever a harness cannot do, the UI hides (e.g. no rollback means no "edit" button).
 
+New web chats use the model and supported reasoning effort configured in the harness, unless the user has selected a model in the web UI. The ACP bridge (also used by Telegram) honors the harness defaults rather than the service defaults advertised in `model/list`.
+
 ## Switching harnesses on the fly
 
 - A user can have several harness containers (`harness-<user>-codex`, `-opencode`…)
