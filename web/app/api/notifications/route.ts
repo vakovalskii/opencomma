@@ -20,7 +20,7 @@ export async function GET(req: Request) {
   for (const job of existsSync(root) ? readdirSync(root) : []) {
     if (!/^[\w-]{1,64}$/.test(job)) continue;
     let worked = false; // ошибка интересна, только пока задача после неё ни разу не прошла
-    for (const f of readdirSync(join(root, job)).sort().reverse().slice(0, 40)) {
+    for (const f of readdirSync(join(root, job)).sort().reverse().slice(0, 150)) {
       const raw = readFileSync(join(root, job, f), "utf8");
       // Заголовок пишет proactive.mjs: «# <задача> — <ISO> — ok|ok · notify|error»
       const head = raw.slice(0, raw.indexOf("\n")).match(/— (\S+) — (ok|ok · notify|error)$/);

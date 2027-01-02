@@ -5,7 +5,7 @@
 import { createRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { authClient } from "@/lib/auth-client";
 import { CodexClient, type ServerRequest } from "@/lib/codex-client";
-import { locale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { store } from "@/lib/store";
 import { refreshTools } from "@/lib/tools";
 import type { AccountInfo, Snapshot } from "./account";
@@ -18,7 +18,9 @@ import { Sidebar, type ThreadInfo } from "./sidebar";
 import { saveClientInfo } from "@/lib/client-info";
 import { backgroundJob } from "@/lib/background";
 import { Bell, NotificationsView, useNotifications, type Notice } from "./notifications";
-import { SectionView, type Section } from "./sections";
+import { SectionView, useJobs, type Section } from "./sections";
+import { ImageReader, makeReader } from "./local-image";
+import { fmtWhen, jobTitle, titlesOf } from "@/lib/jobs";
 import type { RateLimits } from "./status-bar";
 
 const PANES = 4;
@@ -85,7 +87,18 @@ function Workspace({ email }: { email: string }) {
   const request = useCallback((method: string, params: unknown) => client.current!.request(method, params), []);
   const api = useMemo(() => ({ request, respond: (id: number | string, result: unknown) => client.current!.respond(id, result) }), [request]);
 
+  const reader = useMemo(() => makeReader(request), [request]);
   const notifications = useNotifications(request, connected);
+  const jobs = useJobs();
+  const titles = useMemo(() => titlesOf(jobs.jobs ?? []), [jobs.jobs]);
+  const closeSection = useCallback(() => setSection(null), []);
+  // Esc возвращает из раздела к чату; в полях ввода и поверх настроек у Esc своя работа.
+  useEffect(() => {
+    if (!section || settingsOpen) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !(e.target as HTMLElement).closest?.("input, textarea, select")) setSection(null); };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [section, settingsOpen]);
 
   type NewCommand = { type: "open"; threadId: string } | { type: "new"; cwd: string; text?: string };
   const command = (pane: number, c: NewCommand) =>
@@ -106,7 +119,7 @@ function Workspace({ email }: { email: string }) {
     const fresh = data.filter((t: any) => !seen.has(t.id) && seen.add(t.id));
     setThreads(fresh.map((th: any) => {
       const job = backgroundJob(th.preview);
-      return { id: th.id, title: th.name || (job && `${job} · ${new Date(th.createdAt * 1000).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`) || th.preview || t("untitled"), updatedAt: th.updatedAt, background: !!job };
+      return { id: th.id, title: th.name || (!job && th.preview) || t("untitled"), updatedAt: th.updatedAt, background: !!job, job: !th.name && job ? job : undefined, createdAt: th.createdAt };
     }));
   }, []);
 
@@ -336,8 +349,14 @@ function Workspace({ email }: { email: string }) {
 
   // Уведомление → новый чат с черновиком: человек дописывает, что сделать, и отправляет сам.
   const discuss = (n: Notice) => {
+    // Новый чат отчёта не видел, поэтому прикладываем его текст.
+    draftChat(n.path
+      ? `${t("About your suggestion “{title}” ({path}):", { title: n.title, path: n.path })} `
+      : `${t("About your report “{title}”:", { title: jobTitle(n.job ?? "", titles) })}\n\n${[n.title, n.text].filter(Boolean).join("\n").slice(0, 2000).replace(/^/gm, "> ")}\n\n`);
+  };
+  const draftChat = (text: string) => {
     setSection(null);
-    command(activePane, { type: "new", cwd: CWD, text: `${n.path ? t("About your suggestion “{title}” ({path}):", { title: n.title, path: n.path }) : t("About your message “{title}”:", { title: n.title })} ` });
+    command(activePane, { type: "new", cwd: CWD, text });
   };
 
   const closePane = (i: number) => {
@@ -414,12 +433,19 @@ function Workspace({ email }: { email: string }) {
 
   const loadUsage = useCallback(() => client.current!.request("account/usage/read", {}), []);
 
+  // Названия задач агента приходят отдельно от списка чатов.
+  const named = useMemo(() => threads.map((th) => (th.job ? { ...th, title: `${jobTitle(th.job, titles)} · ${fmtWhen((th.createdAt ?? 0) * 1000)}` } : th)), [threads, titles]);
+  // Непрочитанное видно и на пустом чате: человек зашёл и сразу знает, что агент что-то принёс.
+  const first = notifications.items.find((n) => !notifications.seen.has(n.id) && n.ok);
+  const news = first ? first.title || first.text.split("\n")[0].replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[*#`]/g, "").trim() : null;
+  const openNews = useCallback(() => setSection("notifications"), []);
+
   const logout = async () => {
     await authClient.signOut();
     window.location.href = "/login";
   };
 
-  const titleOf = (id: string | null) => (id ? threads.find((t) => t.id === id)?.title ?? null : null);
+  const titleOf = (id: string | null) => (id ? named.find((t) => t.id === id)?.title ?? null : null);
   const openIds = visible.map((i) => states[i].threadId).filter(Boolean) as string[];
   // Сетка с дорожками под границы: [окно | 5px | окно] по столбцам и, для 4 окон, так же по строкам.
   const gridStyle = layout === 1
@@ -437,7 +463,7 @@ function Workspace({ email }: { email: string }) {
   return (
     <div className="flex h-dvh">
       <Sidebar
-        threads={threads}
+        threads={named}
         current={act.threadId}
         openIds={openIds}
         running={states.filter((s) => s.running).map((s) => s.threadId!).filter(Boolean)}
@@ -457,6 +483,7 @@ function Workspace({ email }: { email: string }) {
         onLogout={logout}
         onSettings={() => { setSidebar(false); setSettingsOpen(true); }}
         section={section}
+        unread={notifications.unread}
         onSection={(s) => { setSection(s); if (s) setSidebar(false); }}
       />
 
@@ -492,7 +519,7 @@ function Workspace({ email }: { email: string }) {
           )}
           <span className="flex-1" />
           <Bell unread={notifications.unread} active={section === "notifications"} onClick={() => setSection(section === "notifications" ? null : "notifications")} />
-          <div className="flex items-center rounded-lg bg-[var(--panel)] p-0.5" title={t("Chats on screen")}>
+          <div className="hidden items-center rounded-lg bg-[var(--panel)] p-0.5 md:flex" title={t("Chats on screen")}>
             {([1, 2, 4] as const).map((l) => (
               <button key={l} onClick={() => switchLayout(l)}
                 className={`grid h-7 w-8 place-items-center rounded-md ${layout === l ? "bg-[var(--panel-2)] text-[var(--accent)]" : "text-[var(--faint)] hover:text-[var(--fg)]"}`}>
@@ -513,7 +540,9 @@ function Workspace({ email }: { email: string }) {
           </button>
         </div>
 
-        {section === "notifications" ? <NotificationsView data={notifications} onDiscuss={discuss} /> : section && <SectionView section={section} request={request} />}
+        <ImageReader.Provider value={reader}>
+        {section === "notifications" ? <NotificationsView data={notifications} titles={titles} onDiscuss={discuss} onBack={closeSection} onJobs={() => setSection("jobs")} /> : section && <SectionView section={section} request={request} jobs={jobs} onBack={closeSection} onDraft={draftChat} onSection={setSection} />}
+        </ImageReader.Provider>
         <div ref={gridRef} className={`relative ${section ? "hidden" : "grid"} min-h-0 flex-1`} style={gridStyle}>
           {layout !== 1 && (
             <div onPointerDown={startResize("col")} onDoubleClick={() => setCol(0.5)} data-splitter="col" title={t("Drag to resize width; double-click to split evenly")}
@@ -550,6 +579,8 @@ function Workspace({ email }: { email: string }) {
                   onState={onState[i]}
                   onThreadsChanged={loadThreads}
                   onGrip={onGrip[i]}
+                  news={layout === 1 ? news : null}
+                  onNews={openNews}
                 />
               </div>
             );

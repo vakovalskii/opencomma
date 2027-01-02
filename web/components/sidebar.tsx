@@ -8,9 +8,11 @@ import { AccountCard, type AccountInfo } from "./account";
 import { Icon } from "./icons";
 import { SectionNav, type Section } from "./sections";
 
-export type ThreadInfo = { id: string; title: string; updatedAt: number; background?: boolean };
+export type ThreadInfo = { id: string; title: string; updatedAt: number; background?: boolean; job?: string; createdAt?: number };
 
-export function Sidebar({ threads, current, openIds, running, email, connected, open, collapsed, onNew, listFolders, createFolder, account, loadUsage, resetLimits, onOpen, onArchive, onClose, onLogout, onSettings, section, onSection }: {
+const BG_SHOWN = 10;
+
+export function Sidebar({ threads, current, openIds, running, email, connected, open, collapsed, onNew, listFolders, createFolder, account, loadUsage, resetLimits, onOpen, onArchive, onClose, onLogout, onSettings, section, unread, onSection }: {
   threads: ThreadInfo[];
   current: string | null;
   openIds: string[];
@@ -31,6 +33,7 @@ export function Sidebar({ threads, current, openIds, running, email, connected, 
   onLogout: () => void;
   onSettings: () => void;
   section: Section | null;
+  unread: number;
   onSection: (s: Section | null) => void;
 }) {
   const [q, setQ] = useState("");
@@ -48,6 +51,7 @@ export function Sidebar({ threads, current, openIds, running, email, connected, 
   const background = threads.filter((t) => t.background && t.title.toLowerCase().includes(q.toLowerCase()));
   const [showBg, setShowBg] = useState(() => store.get<boolean>("opencomma.showBackground", false));
   const bgOpen = showBg || !!q;
+  const [allBg, setAllBg] = useState(false);
 
   const row = (th: ThreadInfo) => (
       <div key={th.id} className="group/t relative">
@@ -66,7 +70,7 @@ export function Sidebar({ threads, current, openIds, running, email, connected, 
         {th.title}
       </button>
       <button onClick={() => onArchive(th.id)} title={t("Archive")} data-archive
-        className="absolute right-1.5 top-1/2 hidden -translate-y-1/2 rounded-md p-1 text-[var(--faint)] hover:bg-[var(--panel-2)] hover:text-[var(--fg)] group-hover/t:block">
+        className="absolute right-1.5 top-1/2 hidden -translate-y-1/2 rounded-md p-1 text-[var(--faint)] hover:bg-[var(--panel-2)] hover:text-[var(--fg)] group-hover/t:block pointer-coarse:block">
         <Icon name="archive" size={13} />
       </button>
       </div>
@@ -107,12 +111,15 @@ export function Sidebar({ threads, current, openIds, running, email, connected, 
                 {t("Background work")}
                 <span className="ml-auto tabular-nums">{background.length}</span>
               </button>
-              {bgOpen && background.map(row)}
+              {bgOpen && background.slice(0, allBg || q ? undefined : BG_SHOWN).map(row)}
+              {bgOpen && !allBg && !q && background.length > BG_SHOWN && (
+                <button onClick={() => setAllBg(true)} className="w-full rounded-lg px-3 py-1.5 text-left text-xs text-[var(--faint)] hover:text-[var(--fg)]">{t("Show all")}</button>
+              )}
             </div>
           )}
         </nav>
 
-        <SectionNav section={section} onSection={onSection} />
+        <SectionNav section={section} unread={unread} onSection={onSection} />
 
         <InstallButton className="mx-3 mb-2" />
 

@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import { t } from "@/lib/i18n";
 import { Icon } from "./icons";
 import { isLocalImage, LocalImage } from "./local-image";
+import { LocalFile, localPath } from "./local-file";
 
 function textOf(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -42,10 +43,14 @@ export function Markdown({ text }: { text: string }) {
     <div className="md leading-relaxed">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
-        urlTransform={(url) => (isLocalImage(url) ? url : defaultUrlTransform(url))} // javascript: и прочее режется как раньше
+        urlTransform={(url) => localPath(url) ?? (isLocalImage(url) ? url : defaultUrlTransform(url))} // javascript: и прочее режется как раньше
         rehypePlugins={[[rehypeHighlight, { detect: false, ignoreMissing: true }]]}
         components={{
-          a: ({ node, ...p }) => <a {...p} target="_blank" rel="noreferrer noopener" />,
+          a: ({ node, ...p }) => {
+            const file = localPath(p.href ?? "");
+            if (file) return <LocalFile path={file}>{p.children}</LocalFile>;
+            return p.href ? <a {...p} target="_blank" rel="noreferrer noopener" /> : <>{p.children}</>; // отрезанный или пустой адрес — просто текст
+          },
           pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
           // ![…](/workspace/…/x.png) — файл у харнесса, показываем миниатюрой
           img: ({ src, alt }) => (typeof src === "string" && isLocalImage(src) ? <LocalImage path={src} alt={alt} /> : <img src={typeof src === "string" ? src : undefined} alt={alt ?? ""} className="max-h-80 rounded-xl" />),

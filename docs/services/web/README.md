@@ -17,8 +17,10 @@ links:
 | `web/server.ts` | HTTP + `/ws/codex`: checks the cookie session and Origin; the user's token is added server-side |
 | `web/components/chat.tsx` | workspace: connection, sidebar, 1/2/4 layout, drag and drop, borders, files |
 | `web/components/pane.tsx` | a single pane: thread, turns, editing, model, composer, statusline |
-| `web/components/sections.tsx` | sidebar sections: space, connectors, reports, jobs, browser, proxy |
-| `web/components/notifications.tsx` | the bell: proposals and job results, see [proactive.md](../../reference/proactive.md) |
+| `web/components/sections.tsx` | sidebar sections: background jobs, memory, browser, connections, proxy |
+| `web/components/local-file.tsx` | links to files in the agent's container (`sandbox:/workspace/…`, `/workspace/…`): viewer and download |
+| `web/lib/jobs.ts` | job names and cron in human words |
+| `web/components/notifications.tsx` | the “News and reports” feed and the bell: job results and proposals, see [proactive.md](../../reference/proactive.md) |
 | `web/lib/messages.ts` | harness events → messages and tool cards |
 | `web/components/settings.tsx` | account, NeuralDeep, Codex, proxy, password (images — in progress) |
 | `web/lib/proxy.ts` | gost API (admin only), outbound requests through egress |

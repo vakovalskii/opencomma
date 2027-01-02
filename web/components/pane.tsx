@@ -71,7 +71,7 @@ async function loadServerMeta(ids: string[]) {
   for (const [id, m] of Object.entries((r?.turns ?? {}) as Record<string, TurnMeta>)) meta.current[id] = { ...m, ...meta.current[id] };
 }
 
-export const Pane = memo(function Pane({ handleRef, api, connected, models, ndModels, defaultSel, limits, command, title, active, compact, firstRun, closable,
+export const Pane = memo(function Pane({ handleRef, api, connected, models, ndModels, defaultSel, limits, command, title, active, compact, firstRun, news, onNews, closable,
   onFocus, onClose, onState, onThreadsChanged, onGrip }: {
   handleRef: Ref<PaneHandle>;
   api: Api;
@@ -85,6 +85,8 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
   active: boolean;
   compact: boolean;
   firstRun: boolean;
+  news: string | null;
+  onNews: () => void;
   closable: boolean;
   onFocus: () => void;
   onClose: () => void;
@@ -872,6 +874,12 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
                 <h1 className={`mb-5 text-center font-semibold tracking-tight ${compact ? "text-xl" : "text-2xl md:text-[28px]"}`}>{t("Where were we,")}</h1>
               )}
               <div className={`w-full ${compact ? "max-w-xl" : "max-w-3xl"}`}>{composer}</div>
+              {news && !firstRun && (
+                <button type="button" onClick={onNews} data-news
+                  className="mt-4 flex max-w-full items-center gap-2 rounded-full border border-[var(--border)] px-4 py-2 text-sm text-[var(--muted)] hover:text-[var(--fg)]">
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]" /><span className="truncate">{t("New from the agent")}: {news}</span>
+                </button>
+              )}
             </div>
           ) : (
             <>

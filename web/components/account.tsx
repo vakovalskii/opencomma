@@ -40,7 +40,7 @@ function Meter({ w, compact }: { w: Window; compact?: boolean }) {
         </span>
         <span className="font-mono">
           <span className="text-[var(--fg)]">{Math.round(pct)}%</span>
-          {w.resetsAt && <span className="text-[var(--faint)]"> · {t("resets")} {compact ? fmtUntil(w.resetsAt) : new Date(w.resetsAt * 1000).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>}
+          {w.resetsAt && <span className="text-[var(--faint)]"> · {compact ? t("resets in {time}", { time: fmtUntil(w.resetsAt) }) : <>{t("resets")} </>}{compact ? ""  : new Date(w.resetsAt * 1000).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>}
         </span>
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-[var(--panel-2)]">

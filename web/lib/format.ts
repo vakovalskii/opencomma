@@ -22,9 +22,9 @@ export function fmtWindow(mins: number | null): string {
 export function fmtUntil(unixSec: number | null): string {
   if (!unixSec) return "";
   const mins = Math.max(0, Math.round((unixSec * 1000 - Date.now()) / 60000));
-  if (mins >= 1440) return `${Math.round(mins / 1440)}d`;
-  if (mins >= 60) return `${Math.round(mins / 60)}h`;
-  return `${mins}m`;
+  if (mins >= 1440) return t("{n}d", { n: Math.round(mins / 1440) });
+  if (mins >= 60) return t("{n}h", { n: Math.round(mins / 60) });
+  return t("{n}m", { n: mins });
 }
 
 export function dayGroup(unixSec: number): string {

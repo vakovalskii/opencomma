@@ -17,8 +17,9 @@ for (const f of files) {
     const key = JSON.parse(`"${m[1]}"`);
     if (/[A-Za-z]/.test(key) && !dict.has(key)) missing.push(`${f}: ${key}`);
   }
-  // Source strings are English: Russian belongs in lib/i18n only.
+  // Source strings are English: Russian belongs in lib/i18n only. Text that is not UI is marked "i18n-ok" on its line.
   src.split("\n").forEach((line, i) => {
+    if (line.includes("i18n-ok")) return;
     const code = line.replace(/\/\/.*$/, "").replace(/\{\/\*.*?\*\/\}/g, "");
     if (/[А-Яа-яЁё]/.test(code) && !/^\s*\*/.test(code)) russian.push(`${f}:${i + 1}: ${line.trim().slice(0, 100)}`);
   });

@@ -4,10 +4,11 @@
 import { store } from "./store";
 import chat from "./i18n/chat";
 import panels from "./i18n/panels";
+import sections from "./i18n/sections";
 import settings from "./i18n/settings";
 
 export type Lang = "ru" | "en";
-const ru: Record<string, string> = { ...chat, ...panels, ...settings };
+const ru: Record<string, string> = { ...chat, ...panels, ...sections, ...settings };
 
 function detect(): Lang {
   if (typeof window === "undefined") return "en";

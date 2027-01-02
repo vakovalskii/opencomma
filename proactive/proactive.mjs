@@ -33,7 +33,7 @@ const load = () => JSON.parse(readFileSync(jobsFile, "utf8"));
 const save = (j) => writeFileSync(jobsFile, JSON.stringify(j, null, 2));
 
 // Задачи, которые агент ставит себе сам: /workspace/.opencomma/schedule.json (агент пишет, демон читает, ro).
-// [{ "id": "avito-watch", "cron": "0 9,21 * * *", "prompt": "...", "notify": false }]
+// [{ "id": "avito-watch", "title": "Цена на велосипед", "cron": "0 9,21 * * *", "prompt": "...", "notify": false }]
 // Ограничения: до 10 задач, минута — одно число (не чаще раза в час), prompt до 4000 символов.
 const AGENT_SCHEDULE = process.env.AGENT_SCHEDULE ?? "/workspace/.opencomma/schedule.json";
 export function agentJobs() {
@@ -43,7 +43,7 @@ export function agentJobs() {
   return raw.filter((j) => j && /^[\w-]{1,48}$/.test(j.id ?? "") && typeof j.prompt === "string" && j.prompt.length <= 4000
       && typeof j.cron === "string" && j.cron.trim().split(/\s+/).length === 5 && /^\d{1,2}$/.test(j.cron.trim().split(/\s+/)[0]))
     .slice(0, 10)
-    .map((j) => ({ id: `agent-${j.id}`, cron: j.cron, prompt: j.prompt, notify: !!j.notify, enabled: j.enabled !== false, agent: true }));
+    .map((j) => ({ id: `agent-${j.id}`, title: typeof j.title === "string" ? j.title.trim().slice(0, 60) : undefined, cron: j.cron, prompt: j.prompt, notify: !!j.notify, enabled: j.enabled !== false, agent: true }));
 }
 // Встроенные задачи обновляются с образом: текст, расписание по умолчанию и notify берём из builtin-jobs.json,
 // включённость и история запусков остаются пользовательскими. Свои задачи пользователя не трогаем.
@@ -53,9 +53,25 @@ export function agentJobs() {
   for (const b of builtin) {
     const j = jobs.find((x) => x.id === b.id);
     if (!j) jobs.push({ ...b, builtin: true });
-    else Object.assign(j, { prompt: b.prompt, notify: b.notify, cron: b.cron, builtin: true });
+    else Object.assign(j, { title: b.title, prompt: b.prompt, notify: b.notify, cron: b.cron, builtin: true });
   }
   save(jobs);
+}
+
+// Расписание — по часам человека, а не сервера: пояс пишет кокпит в client.json (web/lib/client-info.ts).
+const CLIENT = process.env.CLIENT_INFO ?? "/workspace/.opencomma/client.json";
+export function timezone() {
+  for (const get of [() => JSON.parse(readFileSync(CLIENT, "utf8")).timezone, () => process.env.TZ]) {
+    try { const tz = get(); if (tz) { new Intl.DateTimeFormat("en", { timeZone: tz }); return tz; } } catch {}
+  }
+  return "UTC";
+}
+// Кокпит видит только том планировщика, поэтому задачи агента и пояс кладём рядом с jobs.json.
+const agentFile = join(DATA, "agent-jobs.json");
+function publish() {
+  const next = JSON.stringify({ timezone: timezone(), jobs: agentJobs() }, null, 2);
+  let old = ""; try { old = readFileSync(agentFile, "utf8"); } catch {}
+  if (next !== old) writeFileSync(agentFile, next);
 }
 
 // --- cron: "m h dom mon dow", поддержка *, */n, a-b, a,b ---
@@ -68,10 +84,13 @@ function field(spec, v, min) {
     return v >= a && v <= b && (v - a) % step === 0;
   });
 }
-export function cronMatch(expr, d) {
+export function cronMatch(expr, d, tz = "UTC") {
   const [m, h, dom, mon, dow] = expr.trim().split(/\s+/);
-  return field(m, d.getMinutes(), 0) && field(h, d.getHours(), 0) && field(dom, d.getDate(), 1)
-    && field(mon, d.getMonth() + 1, 1) && field(dow, d.getDay(), 0);
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" })
+    .formatToParts(d).map((x) => [x.type, Number(x.value)]));
+  const day = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay();
+  return field(m, p.minute, 0) && field(h, p.hour, 0) && field(dom, p.day, 1)
+    && field(mon, p.month, 1) && (field(dow, day, 0) || (day === 0 && field(dow, 7, 0)));
 }
 
 // --- ACP-клиент: initialize → session/new → session/prompt, собираем текст агента ---
@@ -164,7 +183,7 @@ async function runJob(job) {
   else if (job.agent) { const f = join(DATA, "agent-last.json"); let m = {}; try { m = JSON.parse(readFileSync(f, "utf8")); } catch {} m[job.id] = { at: started.toISOString(), ok: out.ok, file }; writeFileSync(f, JSON.stringify(m, null, 2)); }
   // В мессенджер — задачи с notify: true (утренняя сводка, наблюдения) и любые ошибки.
   if (channels().length && ((job.notify && !quiet) || !out.ok))
-    await notify(`OpenComma · ${job.id}${out.ok ? "" : " · ошибка"}`, out.text.trim() || "(пусто)").catch(() => {});
+    await notify(`OpenComma · ${job.title || job.id.replace(/^agent-/, "")}${out.ok ? "" : " · ошибка"}`, out.text.trim() || "(пусто)").catch(() => {});
   return out;
 }
 
@@ -178,8 +197,10 @@ if (cmd === "daemon") {
     const minute = Math.floor(now.getTime() / 60_000);
     if (minute === lastMinute) return;
     lastMinute = minute;
+    try { publish(); } catch (e) { console.error("[proactive] publish:", e.message); }
+    const tz = timezone();
     for (const job of [...load(), ...agentJobs()]) {
-      if (!job.enabled || running.has(job.id) || !cronMatch(job.cron, now)) continue;
+      if (!job.enabled || running.has(job.id) || !cronMatch(job.cron, now, tz)) continue;
       running.add(job.id);
       idle(job).then((skip) => (skip ? console.log(`[proactive] skip ${job.id}: nothing to do`) : runJob(job))).finally(() => running.delete(job.id));
     }

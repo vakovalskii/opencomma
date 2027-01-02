@@ -17,7 +17,11 @@ links:
 ## Jobs
 
 - Built-in: `proactive/builtin-jobs.json` (bootstrap, sources, observe, morning, curate). Text and schedule are updated with the image, on/off is the user's.
-- The agent's own: it writes `/workspace/.opencomma/schedule.json`; at most 10 jobs, at most once an hour each. Shown as `agent-<id>`.
+- The agent's own: it writes `/workspace/.opencomma/schedule.json`; at most 10 jobs, at most once an hour each. Its `title` is the name the person sees;
+  the run id is `agent-<id>`.
+
+Cron is read in the person's time zone: the cockpit saves it to `/workspace/.opencomma/client.json` (until then `TZ` of the container, or UTC).
+The daemon writes `agent-jobs.json` (titles, schedule, time zone) to its own volume, the only one the cockpit can read.
 
 Runs that have nothing to do are skipped before the model is called: `bootstrap` when the knowledge base exists, `sources` when there are
 no new exports, no Bitrix24 data and no Telegram tab in the browser.
@@ -35,7 +39,8 @@ With no sources connected it only sees chats and files in `/workspace`.
 
 ## Notifications
 
-The bell in the cockpit shows open proposals and job results. Read marks are in `notif_seen` in `auth.db`, so devices agree.
+“News and reports” in the cockpit (the sidebar or the bell) shows job results and open proposals in one feed, newest first. A proposal is dated by its
+file name, because the nightly cleanup rewrites `generated.at`. Every run, quiet ones too, is in the log on the “Background jobs” page. Read marks are in `notif_seen` in `auth.db`, so devices agree.
 
 - The preamble asks for exactly "Нового нет" when there is nothing to tell. Such a run is stored as `ok` and not shown.
 - Otherwise the run header is `ok · notify`. An error is shown only until the job succeeds again.

@@ -24,6 +24,8 @@ jobs:
         run: node ../tests/acquaint.mjs
       - name: telegram bot
         run: node ../tests/telegram.mjs
+      - name: schedule in the person's time zone
+        run: node ../tests/schedule.mjs
       - run: npm ci --no-audit --no-fund
       - name: typecheck
         run: npx tsc --noEmit -p .

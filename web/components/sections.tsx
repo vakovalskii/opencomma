@@ -1,156 +1,259 @@
 "use client";
-// Разделы кокпита помимо чатов: пространство, подключения, фоновые задачи, отчёты агента, браузер, прокси.
-// Вывод фоновых задач показываем только здесь, в ленты чатов он не попадает.
-import { useCallback, useEffect, useState } from "react";
+// Разделы кокпита помимо чатов: новости (notifications.tsx), фоновые задачи, память, браузер, подключения, прокси.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { t } from "@/lib/i18n";
+import { describeCron, fmtWhen, jobAbout, jobTitle, titlesOf, type Job, type JobRun } from "@/lib/jobs";
 import { ProxyTab } from "./settings";
 import { Icon, type IconName } from "./icons";
+import { Markdown } from "./markdown";
+import { BackButton, Page, card } from "./page";
 
-export type Section = "space" | "connectors" | "jobs" | "reports" | "browser" | "proxy" | "notifications";
+export type Section = "notifications" | "jobs" | "space" | "browser" | "connectors" | "proxy";
 type Request = (method: string, params: unknown) => Promise<any>;
 
-export const SECTIONS: [Section, string, IconName][] = [
-  ["space", "Пространство", "sparkle"],
-  ["connectors", "Подключения", "plug"],
-  ["reports", "Отчёты агента", "list"],
-  ["jobs", "Фоновые задачи", "refresh"],
-  ["browser", "Браузер", "globe"],
-  ["proxy", "Прокси", "branch"],
+const sections = (): [Section, string, IconName][] => [
+  ["notifications", t("News and reports"), "bell"],
+  ["jobs", t("Background jobs"), "refresh"],
+  ["space", t("Memory"), "sparkle"],
+  ["browser", t("Agent's browser"), "globe"],
+  ["connectors", t("Connections"), "plug"],
+  ["proxy", t("Proxy"), "branch"],
 ];
 
-type Run = { id: string; job: string; text: string; at: number };
-
-function useProactive() {
-  const [jobs, setJobs] = useState<any[]>([]);
-  const [runs, setRuns] = useState<Run[]>([]);
+export function useJobs() {
+  const [jobs, setJobs] = useState<Job[] | null>(null);
+  const [timezone, setTimezone] = useState("");
   useEffect(() => {
     const poll = async () => {
-      const r = await fetch("/api/proactive").then((x) => x.json()).catch(() => null);
+      if (document.hidden) return;
+      const r = await fetch("/api/proactive").then((x) => (x.ok ? x.json() : null)).catch(() => null);
       if (!r) return;
-      setJobs(r.jobs ?? []);
-      setRuns((r.runs ?? []).map((x: any) => ({
-        id: `${x.job}-${x.at}`, job: x.job, text: String(x.text ?? "").replace(/^# .*\n+/, ""),
-        at: Date.parse(String(x.at).replace(/T(\d+)-(\d+)-(\d+)-(\d+)Z/, "T$1:$2:$3.$4Z")) || 0,
-      })));
+      setJobs(r.jobs);
+      setTimezone(r.timezone);
     };
-    poll();
-    const t = setInterval(poll, 30_000);
-    return () => { clearInterval(t); };
+    void poll();
+    const timer = setInterval(poll, 60_000);
+    document.addEventListener("visibilitychange", poll);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", poll); };
   }, []);
-  return { jobs, runs };
+  return { jobs, timezone };
 }
+export type Jobs = ReturnType<typeof useJobs>;
 
-const card = "rounded-xl border border-[var(--border)] bg-[var(--panel)] p-4";
-const Page = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <div className="min-h-0 flex-1 overflow-y-auto">
-    <div className="mx-auto flex max-w-3xl flex-col gap-3 px-6 py-8">
-      <h1 className="mb-1 text-xl font-semibold tracking-tight">{title}</h1>
-      {children}
-    </div>
-  </div>
-);
-const Self = ({ id }: { id: string }) => id.startsWith("agent-")
-  ? <span className="ml-2 rounded-md bg-[var(--accent)]/15 px-1.5 py-0.5 text-[10.5px] text-[var(--accent)]" title="Задачу поставил себе сам агент">агент сам</span> : null;
-
-export function SectionView({ section, request }: { section: Section; request: Request }) {
-  const { jobs, runs } = useProactive();
-  if (section === "space") return <Space request={request} />;
-  if (section === "reports") return (
-    <Page title="Отчёты агента">
-      {!runs.length && <div className="text-sm text-[var(--faint)]">Фоновые задачи пока ничего не написали.</div>}
-      {[...runs].sort((a, b) => b.at - a.at).map((r) => (
-        <details key={r.id} className={card}>
-          <summary className="cursor-pointer text-sm"><b>{r.job}</b><Self id={r.job} /> <span className="text-[var(--faint)]">· {r.at ? new Date(r.at).toLocaleString("ru-RU") : ""}</span></summary>
-          <div className="mt-3 whitespace-pre-wrap text-sm text-[var(--fg)]/80">{r.text}</div>
-        </details>
-      ))}
-    </Page>
-  );
-  if (section === "jobs") return (
-    <Page title="Фоновые задачи">
-      {!jobs.length && <div className="text-sm text-[var(--faint)]">Задач нет.</div>}
-      {jobs.map((j) => (
-        <div key={j.id} className={card}>
-          <div className="flex justify-between gap-3 text-sm"><span><b>{j.id}</b><Self id={j.id} /></span><span className="text-[var(--muted)]">{j.cron} · {j.enabled ? "включена" : "выключена"}</span></div>
-          <div className="mt-2 text-sm text-[var(--fg)]/70">{j.prompt}</div>
-          {j.last && <div className="mt-2 text-xs text-[var(--faint)]">последний запуск {j.last.at} · {j.last.ok ? "ok" : "ошибка"}</div>}
-        </div>
-      ))}
-    </Page>
-  );
-  if (section === "connectors") return (
-    <Page title="Подключения">
-      {[
-        ["Bitrix24", "Входящий вебхук портала (scope im): OpenComma раз в 30 минут забирает новые диалоги. importers/bitrix24.mjs"],
-        ["Telegram, архив", "Экспорт из Telegram Desktop (JSON) → положить в /workspace/inbox/telegram. importers/telegram-export.mjs"],
-        ["Telegram, живая сессия", "Раздел «Браузер»: откройте web.telegram.org и войдите по QR, профиль остаётся у OpenComma."],
-        ["ChatGPT", "Экспорт данных (conversations.json) → /workspace/inbox/chatgpt. importers/chatgpt-export.mjs"],
-      ].map(([t, d]) => (
-        <div key={t} className={card}><b className="text-sm">{t}</b><div className="mt-1 text-sm text-[var(--muted)]">{d}</div></div>
-      ))}
-    </Page>
-  );
+export function SectionView({ section, request, jobs, onBack, onDraft, onSection }: { section: Exclude<Section, "notifications">; request: Request; jobs: Jobs; onBack: () => void; onDraft: (text: string) => void; onSection: (s: Section) => void }) {
+  if (section === "space") return <Space request={request} onBack={onBack} />;
+  if (section === "jobs") return <JobsView {...jobs} onBack={onBack} onDraft={onDraft} />;
+  if (section === "connectors") return <Connections request={request} onBack={onBack} onDraft={onDraft} onBrowser={() => onSection("browser")} />;
   if (section === "browser") return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-3 border-b border-[var(--border)]/60 px-6 py-2.5 text-sm text-[var(--muted)]">
-        <span>Браузер агента: войдите здесь в Telegram, Авито, Bitrix24 — OpenComma продолжит работать в этих сессиях. Выход в сеть — раздел «Прокси».</span>
-        <a href="/browser/" target="_blank" rel="noreferrer" className="ml-auto shrink-0 text-[var(--accent)] hover:underline">открыть отдельно ↗</a>
-      </div>
-      <iframe src="/browser/" className="w-full flex-1 border-0 bg-black" allow="clipboard-read; clipboard-write" />
+    <div className="flex min-h-0 flex-1 flex-col" data-section>
+      <Bar onBack={onBack} text={t("Sign in to Telegram, marketplaces or Bitrix24 here, and the agent will keep working in these sessions.")}>
+        <a href="/browser/" target="_blank" rel="noreferrer" className="shrink-0 text-[var(--accent)] hover:underline">{t("open separately")} ↗</a>
+      </Bar>
+      <iframe src="/browser/" title={t("Agent's browser")} className="w-full flex-1 border-0 bg-black" allow="clipboard-read; clipboard-write" />
     </div>
   );
   return (
-    <Page title="Прокси">
+    <Page title={t("Proxy")} about={t("How the agent reaches the internet. If everything works, there is nothing to change here.")} onBack={onBack}>
       <section className={card}>
-        <h2 className="mb-1 font-semibold">Выход модели и агента</h2>
-        <p className="mb-4 text-sm text-[var(--muted)]">Через эту цепочку OpenComma ходит к OpenAI и в интернет. Нужна, если ВМ там, где API моделей заблокированы.</p>
+        <h2 className="mb-1 font-semibold">{t("Model and agent")}</h2>
+        <p className="mb-4 text-sm text-[var(--muted)]">{t("Needed when the server is in a country where model APIs are blocked.")}</p>
         <ProxyTab chain="upstream" />
       </section>
       <section className={card}>
-        <h2 className="mb-1 font-semibold">Выход браузера</h2>
-        <p className="mb-4 text-sm text-[var(--muted)]">Домашний или резидентский IP для браузера агента: Авито, маркетплейсы, сайты с антиботом.</p>
+        <h2 className="mb-3 font-semibold">{t("Agent's browser")}</h2>
         <ProxyTab chain="residential" />
       </section>
     </Page>
   );
 }
 
-// Пространство: граф знаний о пользователе (ontoship map) из /workspace/me, собирается по кнопке
+function Bar({ onBack, text, children }: { onBack: () => void; text: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-3 border-b border-[var(--border)]/60 px-4 py-2 text-sm text-[var(--muted)]">
+      <BackButton onBack={onBack} />
+      <span className="hidden min-w-0 flex-1 truncate md:block" title={text}>{text}</span>
+      <span className="flex-1 md:hidden" />
+      {children}
+    </div>
+  );
+}
+
+const outcome = (r: JobRun) => (r.status === "error" ? t("failed") : r.status === "quiet" ? t("nothing new") : t("there is a report"));
+const fold = "cursor-pointer select-none text-sm text-[var(--muted)] hover:text-[var(--fg)]";
+
+function JobsView({ jobs, timezone, onBack, onDraft }: Jobs & { onBack: () => void; onDraft: (text: string) => void }) {
+  const titles = titlesOf(jobs ?? []);
+  const list = (title: string, part: Job[]) => part.length > 0 && (
+    <section className="flex flex-col gap-3">
+      <h2 className="mt-3 text-[11px] font-medium uppercase tracking-wider text-[var(--faint)]">{title}</h2>
+      {part.map((j) => {
+        const last = j.runs[0];
+        const about = jobAbout(j.id);
+        const name = jobTitle(j.id, titles);
+        return (
+          <article key={j.id} className={card} data-job={j.id}>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <b className="text-[15px]">{name}</b>
+              <span className="text-sm text-[var(--muted)]">{describeCron(j.cron)}{j.enabled ? "" : ` · ${t("paused")}`}</span>
+            </div>
+            {about && <p className="mt-1.5 text-sm text-[var(--fg)]/70">{about}</p>}
+            <p className="mt-1.5 text-xs text-[var(--faint)]">
+              {last ? <>{t("Last run")}: {fmtWhen(last.at)} · <span className={last.status === "error" ? "text-[var(--red)]" : ""}>{outcome(last)}</span></> : t("Hasn't run yet")}
+            </p>
+            <div className="mt-3 flex flex-col gap-2">
+              {j.runs.length > 0 && (
+                <details>
+                  <summary className={fold}>{t("Run log")}</summary>
+                  <div className="mt-2 flex flex-col divide-y divide-[var(--border)]/60">
+                    {j.runs.map((r) => r.status === "quiet"
+                      ? <div key={r.at} className="py-1.5 text-sm text-[var(--faint)]">{fmtWhen(r.at)} · {outcome(r)}</div>
+                      : (
+                        <details key={r.at} className="py-1.5">
+                          <summary className="cursor-pointer text-sm">{fmtWhen(r.at)} · <span className={r.status === "error" ? "text-[var(--red)]" : ""}>{outcome(r)}</span></summary>
+                          <div className="mt-2 text-sm text-[var(--fg)]/80"><Markdown text={r.text} /></div>
+                        </details>
+                      ))}
+                  </div>
+                </details>
+              )}
+              <details>
+                <summary className={fold}>{t("Instructions to the agent")}</summary>
+                <p className="mt-2 whitespace-pre-wrap text-sm text-[var(--fg)]/70">{j.prompt}</p>
+              </details>
+            </div>
+            {j.agent && (
+              <button onClick={() => onDraft(t("Change the background job “{title}”: ", { title: name }))} data-edit-job
+                className="mt-3 rounded-lg bg-[var(--panel-2)] px-3 py-1.5 text-sm hover:text-[var(--accent)]">{t("Change in chat")}</button>
+            )}
+          </article>
+        );
+      })}
+    </section>
+  );
+  return (
+    <Page title={t("Background jobs")} about={`${t("What the agent does by itself. Findings go to “News and reports”.")} ${timezone ? t("Times are in the {tz} time zone.", { tz: timezone }) : ""}`} onBack={onBack}>
+      <button onClick={() => onDraft(t("Keep an eye on "))} data-new-job
+        className="flex w-fit items-center gap-2 rounded-lg bg-[var(--panel)] px-3 py-2 text-sm font-medium hover:bg-[var(--panel-2)]">
+        <Icon name="plus" size={15} className="text-[var(--accent)]" />{t("Ask to watch something")}
+      </button>
+      {!jobs && <div className="text-sm text-[var(--faint)]">{t("loading…")}</div>}
+      {list(t("Set up for you"), (jobs ?? []).filter((j) => j.agent))}
+      {list(t("Always running"), (jobs ?? []).filter((j) => !j.agent && !(j.id === "bootstrap" && j.runs.some((r) => r.status !== "error"))))}
+    </Page>
+  );
+}
+
+// Файл уходит в инбокс агента, дальше его разбирает задача sources (proactive/builtin-jobs.json).
+const MAX_EXPORT = 20 * 1024 * 1024; // кадр WebSocket — до 32 МБ, base64 добавляет треть
+const readBase64 = (f: File) => new Promise<string>((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(String(r.result).split(",")[1] ?? "");
+  r.onerror = () => rej(r.error);
+  r.readAsDataURL(f);
+});
+
+function Upload({ request, kind }: { request: Request; kind: "telegram" | "chatgpt" }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [state, setState] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const send = async (f: File) => {
+    if (f.size > MAX_EXPORT) return setState({ ok: false, text: t("The file is larger than 20 MB. Export fewer chats or a shorter period, without photos and files.") });
+    setBusy(true);
+    setState(null);
+    try {
+      JSON.parse(await f.text());
+    } catch {
+      setBusy(false);
+      return setState({ ok: false, text: t("This is not a JSON export. Choose the JSON format when exporting.") });
+    }
+    try {
+      const dir = `/workspace/inbox/${kind}`;
+      await request("fs/createDirectory", { path: dir, recursive: true });
+      await request("fs/writeFile", { path: `${dir}/${new Date().toISOString().replace(/[:.]/g, "-")}.json`, dataBase64: await readBase64(f) });
+      setState({ ok: true, text: t("Uploaded. The agent will go through it at the next import, at 08:00 or 20:00.") });
+    } catch (e) {
+      setState({ ok: false, text: e instanceof Error ? e.message : t("failed") });
+    }
+    setBusy(false);
+  };
+  return (
+    <>
+      <input ref={input} type="file" accept=".json,application/json" className="hidden" data-upload={kind}
+        onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void send(f); }} />
+      <button onClick={() => input.current?.click()} disabled={busy} className={action}>{busy ? t("uploading…") : t("Upload export")}</button>
+      {state && <span role="status" className={`text-sm ${state.ok ? "text-[var(--green)]" : "text-[var(--red)]"}`}>{state.text}</span>}
+    </>
+  );
+}
+
+const action = "rounded-lg bg-[var(--panel-2)] px-3 py-1.5 text-sm hover:text-[var(--accent)] disabled:opacity-50";
+
+function Connections({ request, onBack, onDraft, onBrowser }: { request: Request; onBack: () => void; onDraft: (text: string) => void; onBrowser: () => void }) {
+  const [on, setOn] = useState<{ bot: boolean; bitrix: boolean } | null>(null);
+  useEffect(() => {
+    const has = (dir: string, name: string) => request("fs/readDirectory", { path: dir }).then((r) => r.entries.some((e: any) => e.fileName === name)).catch(() => false);
+    void Promise.all([has("/workspace/.opencomma", "notify.json"), has("/workspace/sources", "bitrix24")]).then(([bot, bitrix]) => setOn({ bot, bitrix }));
+  }, [request]);
+  const item = (title: string, about: string, state: boolean | null, children?: React.ReactNode) => (
+    <div className={card}>
+      <div className="flex items-center gap-2">
+        <b className="text-[15px]">{title}</b>
+        {state !== null && <span className={`ml-auto shrink-0 text-xs ${state ? "text-[var(--green)]" : "text-[var(--faint)]"}`}>{state ? t("connected") : t("not connected")}</span>}
+      </div>
+      <p className="mt-1 text-sm text-[var(--muted)]">{about}</p>
+      {children && <div className="mt-3 flex flex-wrap items-center gap-3">{children}</div>}
+    </div>
+  );
+  return (
+    <Page title={t("Connections")} about={t("The more the agent sees, the more useful its briefs and suggestions are.")} onBack={onBack}>
+      {item(t("Telegram bot"), t("News and reports come to Telegram, and you can write to the agent from there."), on && on.bot,
+        on && !on.bot && <button onClick={() => onDraft(t("Connect a Telegram bot for notifications and chatting. What do you need from me?"))} className={action}>{t("Connect in chat")}</button>)}
+      {item(t("Telegram chats"), t("Open web.telegram.org in the agent's browser and sign in with the QR code: the agent will read unread chats. It sends nothing on your behalf."), null,
+        <button onClick={onBrowser} className={action}>{t("Open the browser")}</button>)}
+      {item(t("Telegram history"), t("In Telegram Desktop: Settings → Advanced → Export Telegram data, JSON format. Upload the result.json file."), null, <Upload request={request} kind="telegram" />)}
+      {item("ChatGPT", t("In ChatGPT: Settings → Data controls → Export data. Upload conversations.json from the archive."), null, <Upload request={request} kind="chatgpt" />)}
+      {item("Bitrix24", t("The server administrator sets an incoming webhook with access to chats (BITRIX24_WEBHOOK). New chats are picked up twice a day."), on && on.bitrix)}
+    </Page>
+  );
+}
+
+// Память: граф знаний о человеке (ontoship map) из /workspace/me, собирается по кнопке
 // и каждую ночь задачей curate. HTML самодостаточный, показываем в песочнице iframe.
-function Space({ request }: { request: Request }) {
+function Space({ request, onBack }: { request: Request; onBack: () => void }) {
   const MAP = "/workspace/me/docs/docs-map.html";
   const [html, setHtml] = useState<string | null>(null);
   const [state, setState] = useState("");
   const load = useCallback(async () => {
     const r = await request("fs/readFile", { path: MAP }).catch(() => null);
     if (r?.dataBase64) setHtml(new TextDecoder().decode(Uint8Array.from(atob(r.dataBase64), (ch) => ch.charCodeAt(0))));
-    else setState("Граф ещё не собран — нажмите «Собрать».");
+    else setState(t("The map isn't built yet, press “Refresh”."));
   }, [request]);
   const build = async () => {
-    setState("собираю…");
+    setState(t("refreshing…"));
     const r = await request("command/exec", { command: ["sh", "-lc", "ontoship init >/dev/null 2>&1; ontoship map -o " + MAP], cwd: "/workspace/me" }).catch((e: Error) => ({ error: e.message }));
-    setState(r && "error" in r ? `ошибка: ${r.error}` : "");
+    setState(r && "error" in r ? r.error : "");
     await load();
   };
-  useEffect(() => { const t = setTimeout(load, 300); return () => { clearTimeout(t); }; }, [load]);
+  useEffect(() => { const timer = setTimeout(load, 300); return () => { clearTimeout(timer); }; }, [load]);
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-3 border-b border-[var(--border)]/60 px-6 py-2.5 text-sm text-[var(--muted)]">
-        <span>Что OpenComma знает о вас: люди, проекты, предпочтения, цели, дни и лента фактов — markdown + git в <code>/workspace/me</code>.</span>
-        <span className="ml-auto text-[var(--faint)]">{state}</span>
-        <button onClick={build} className="shrink-0 rounded-lg bg-[var(--panel)] px-3 py-1 hover:bg-[var(--panel-2)]">Собрать</button>
-      </div>
-      {html ? <iframe srcDoc={html} sandbox="allow-scripts" className="w-full flex-1 border-0 bg-white" /> : <div className="p-6 text-[var(--faint)]">{state || "загружаю…"}</div>}
+    <div className="flex min-h-0 flex-1 flex-col" data-section>
+      <Bar onBack={onBack} text={t("What the agent knows about you: people, projects, preferences, goals and days. Something wrong? Tell it in chat.")}>
+        {html && <span className="shrink-0 text-[var(--faint)]">{state}</span>}
+        <button onClick={build} className="shrink-0 rounded-lg bg-[var(--panel)] px-3 py-1 hover:bg-[var(--panel-2)]">{t("Refresh")}</button>
+      </Bar>
+      {html ? <iframe srcDoc={html} title={t("Memory")} sandbox="allow-scripts" className="w-full flex-1 border-0 bg-white" /> : <div className="p-6 text-[var(--faint)]">{state || t("loading…")}</div>}
     </div>
   );
 }
 
-export function SectionNav({ section, onSection }: { section: Section | null; onSection: (s: Section | null) => void }) {
+export function SectionNav({ section, unread, onSection }: { section: Section | null; unread: number; onSection: (s: Section | null) => void }) {
   return (
     <div className="border-t border-[var(--border)] px-2 py-2">
-      {SECTIONS.map(([k, label, icon]) => (
-        <button key={k} onClick={() => onSection(section === k ? null : k)}
+      {sections().map(([k, label, icon]) => (
+        <button key={k} onClick={() => onSection(section === k ? null : k)} data-nav={k}
           className={`flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm ${section === k ? "bg-[var(--panel-2)] text-[var(--fg)]" : "text-[var(--fg)]/80 hover:bg-[var(--panel)]"}`}>
           <Icon name={icon} size={14} className="text-[var(--muted)]" />{label}
+          {k === "notifications" && unread > 0 && <span className="ml-auto rounded-full bg-[var(--accent)] px-1.5 text-[11px] font-semibold tabular-nums text-black">{unread > 99 ? "99+" : unread}</span>}
         </button>
       ))}
     </div>

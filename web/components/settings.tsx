@@ -482,7 +482,7 @@ export function ProxyTab({ chain = "upstream" }: { chain?: "upstream" | "residen
     <div className="space-y-5">
       <p className="text-sm text-[var(--muted)]">
         {chain === "residential"
-          ? "Выход браузера агента: сюда ставят домашний или резидентский прокси, чтобы маркетплейсы и доски объявлений не банили датацентровый IP. Трафик модели сюда не идёт."
+          ? t("Put a home or residential proxy here so that marketplaces and classifieds don't ban the data-center IP. Model traffic doesn't go this way.")
           : t("Codex and OpenComma reach the internet through these proxies — they have no direct access. Order = priority: if the top one doesn't respond, the next one is used.")}
       </p>
 

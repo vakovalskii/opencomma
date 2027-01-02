@@ -25,7 +25,7 @@ export function InstallButton({ className = "" }: { className?: string }) {
     <>
       <button type="button" data-install onClick={() => { if (prompt) { void prompt.prompt(); setPrompt(null); } else setHelp(true); }}
         className={`flex items-center justify-center gap-2 rounded-lg border border-[var(--accent)]/40 px-3 py-2.5 text-sm hover:bg-[var(--panel)] ${className}`}>
-        <CommaLogo size={18} /> {t("Add to Home Screen")}
+        <CommaLogo size={18} /> {ios || matchMedia("(pointer: coarse)").matches ? t("Add to Home Screen") : t("Install as an app")}
       </button>
       {help && (
         <div onClick={() => setHelp(false)} className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-4 sm:items-center">
