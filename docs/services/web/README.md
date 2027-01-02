@@ -44,7 +44,7 @@ The admin is set by `ADMIN_USERS` in `secrets/web.env`. Deploy: [ops/deploy.md](
 
 ## Optional Karakeep connection
 
-**Connections → Karakeep** is visible only to users provisioned by the administrator. The user first connects for reading, then can independently allow adding bookmarks if the administrator permits it. Disconnecting also clears the user's add grant. This connection never edits, tags, or deletes existing bookmarks.
+**Connections → Karakeep** is visible only to users provisioned by the administrator. It has its own controls; do not also add a static Karakeep entry to an operator-provided connections list. The user first connects for reading, then can independently allow adding bookmarks if the administrator permits it. Disconnecting also clears the user's add grant. This connection never edits, tags, or deletes existing bookmarks.
 
 Set up one private gateway per user. Use the user's OpenComma login prefix for the name (here `alice`) and a private Docker network shared between that gateway and Karakeep only. The gateway joins `u-alice` too; do not attach the harness to Karakeep's upstream network or publish a gateway port. The upstream should be a private HTTP service on the same host (`karakeep:3000` is an example of its Docker DNS name and port).
 
