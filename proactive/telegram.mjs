@@ -6,6 +6,7 @@
 // Принимаем сообщения только из личного чата с этим id: бота может найти кто угодно, а у агента доступ ко всему.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { calendarCallback, calendarEnabled, calendarRequest, offerCalendar } from "./calendar.mjs";
 
 const e = process.env;
 const AGENT_FILE = e.AGENT_NOTIFY ?? "/workspace/.opencomma/notify.json";
@@ -105,7 +106,7 @@ async function handle(c, m, turn) {
 }
 
 // turn(prompt, sessionId|null) → { text, sessionId }
-export async function listen(turn) {
+export async function listen(turn, timezone = () => "UTC") {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let queue = Promise.resolve();
   let greeted = false;
@@ -124,12 +125,26 @@ export async function listen(turn) {
         console.log("[telegram] bot connected");
         continue;
       }
-      const updates = await api(c.token, "getUpdates", { offset: s.offset ?? 0, timeout: 50, allowed_updates: ["message"] }, 65_000);
+      const updates = await api(c.token, "getUpdates", { offset: s.offset ?? 0, timeout: 50, allowed_updates: calendarEnabled ? ["message", "callback_query"] : ["message"] }, 65_000);
       for (const u of updates) {
         patch({ offset: u.update_id + 1 });
+        if (u.callback_query) {
+          if (calendarEnabled) await calendarCallback(c, api, u.callback_query).catch(() => console.error("[telegram] Calendar callback failed"));
+          continue;
+        }
         const m = u.message;
         if (!m || m.chat.type !== "private" || String(m.chat.id) !== String(c.chat)) continue; // чужим не отвечаем вовсе
-        queue = queue.then(() => handle(c, m, turn)).catch((err) => console.error("[telegram]", err.message));
+        queue = queue.then(async () => {
+          if (!calendarEnabled || m.forward_origin) return handle(c, m, turn);
+          let request;
+          await handle(c, m, async (prompt, session) => {
+            const next = calendarRequest(timezone());
+            const result = await turn([...prompt, { type: "text", text: next.text }], session);
+            request = next;
+            return result;
+          });
+          if (request) await offerCalendar(c, api, request);
+        }).catch((err) => console.error("[telegram]", err.message));
       }
     } catch (err) {
       console.error("[telegram]", err.message);

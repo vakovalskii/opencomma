@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const src = join(dirname(fileURLToPath(import.meta.url)), "../proactive");
 const dir = mkdtempSync(join(tmpdir(), "opencomma-schedule-"));
 // proactive.mjs imports ws; the scheduler itself doesn't need it here.
-for (const f of ["proactive.mjs", "notify.mjs", "telegram.mjs", "preamble.md", "builtin-jobs.json"]) copyFileSync(join(src, f), join(dir, f));
+for (const f of ["proactive.mjs", "notify.mjs", "telegram.mjs", "calendar.mjs", "preamble.md", "builtin-jobs.json"]) copyFileSync(join(src, f), join(dir, f));
 mkdirSync(join(dir, "node_modules/ws"), { recursive: true });
 writeFileSync(join(dir, "node_modules/ws/package.json"), '{"name":"ws","type":"module","exports":"./i.js"}');
 writeFileSync(join(dir, "node_modules/ws/i.js"), "export default class {}");

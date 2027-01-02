@@ -64,4 +64,14 @@ file name, because the nightly cleanup rewrites `generated.at`. Every run, quiet
 - State (offset, thread, last notifications) is in `telegram.json` in the `proactive-<user>` volume. The token is kept out of logs.
 - Whoever controls the Telegram account controls the agent: see [SECURITY.md](../../SECURITY.md).
 
+## Google Calendar (optional)
+
+In the private Telegram chat, ask for a dated event in your own words. OpenComma shows the title, start, end and destination calendar before writing. Tap **Create** or **Cancel**; approvals expire after 15 minutes. The times in the preview use the same time zone as background jobs. Events use the selected calendar's default reminder settings.
+
+1. Enable the [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) in your own Google Cloud project. Use an OAuth client and obtain an offline refresh token with `https://www.googleapis.com/auth/calendar.events.owned` for the Google account that owns the target calendar. For instance, [Google OAuth Playground](https://developers.google.com/oauthplayground) can issue it using your own web client registered with `https://developers.google.com/oauthplayground` as a redirect URI.
+2. In `secrets/notify/<user>.env`, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` explicitly, plus `GOOGLE_CALENDAR_ID` (from the calendar's settings), `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, and `GOOGLE_CALENDAR_REFRESH_TOKEN`. The agent-configured bot in the workspace is not an approval channel. Do not copy these settings into a harness or commit them.
+3. Rebuild and recreate only that user's proactive service: `docker compose up -d --build proactive-<user>`. If using a restricted egress proxy, allow `oauth2.googleapis.com` and `www.googleapis.com`.
+
+The agent writes a proposal tied to the current Telegram turn in `/workspace/.opencomma/calendar-proposal.json`. Clicking **Create** uses the exact values shown, not the current contents of that file. The trusted proactive container owns the OAuth credentials and writes only the approved event. Repeating an approval after a lost response does not create another event. Leaving the Google variables unset keeps the integration off.
+
 The first line of `proactive/preamble.md` also identifies background threads in `web/lib/background.ts`: change both together.
