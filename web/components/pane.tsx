@@ -22,6 +22,7 @@ import { Approval, AssistantMessage, UserEditComposer, UserMessage } from "./mes
 import { ModelPicker, type Model, type Selection } from "./model-picker";
 import { ImageEditor } from "./image-editor";
 import { SessionTools } from "./tools";
+import { PasteView } from "./paste-view";
 import { Welcome } from "./welcome";
 import { StatusBar, type RateLimits, type TokenUsage } from "./status-bar";
 
@@ -346,6 +347,8 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
   const [dropping, setDropping] = useState(false);
   const [pastes, setPastes] = useState<{ n: number; text: string; lines: number }[]>([]);
   const pasteN = useRef(0);
+  const [viewing, setViewing] = useState<number | null>(null); // открытая вставка
+  const viewed = pastes.find((p) => p.n === viewing);
   const [editing, setEditing] = useState<string | null>(null); // data: URL картинки в редакторе
   const pasteToken = (p: { n: number; lines: number }) => `[Pasted text #${p.n} +${p.lines} lines]`;
 
@@ -387,7 +390,7 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
 
   const startTurn = async (typed: string) => {
     // Токены вставок → полный текст; картинки уходят отдельными localImage.
-    const text = pastes.reduce((acc, p) => acc.replace(pasteToken(p), p.text), typed);
+    const text = pastes.reduce((acc, p) => acc.replace(pasteToken(p), () => p.text), typed);
     await uploads.current;
     await new Promise((r) => setTimeout(r)); // последнее фото попадает в imagesRef после рендера
     const sent = imagesRef.current;
@@ -641,6 +644,27 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
     setImages((is) => [...is, { path, url }]);
   };
 
+  // Поправили вставку: число строк в токене меняется вместе с текстом.
+  const savePaste = (n: number, text: string) => {
+    const p = pastes.find((x) => x.n === n);
+    if (!p) return;
+    if (!text.trim()) return removePaste(n);
+    const next = { n, text, lines: text.split("\n").length };
+    const c = runtime.thread.composer;
+    c.setText(c.getState().text.replace(pasteToken(p), pasteToken(next)));
+    setPastes((ps) => ps.map((x) => (x.n === n ? next : x)));
+  };
+  // Развернуть: текст встаёт в поле на место токена. Токен стёрли руками — дописываем в конец.
+  const inlinePaste = (n: number, text: string) => {
+    const p = pastes.find((x) => x.n === n);
+    if (!p) return;
+    const c = runtime.thread.composer;
+    const cur = c.getState().text;
+    c.setText(cur.includes(pasteToken(p)) ? cur.replace(pasteToken(p), () => text) : [cur, text].filter(Boolean).join("\n"));
+    setPastes((ps) => ps.filter((x) => x.n !== n));
+    paneRef.current?.querySelector<HTMLTextAreaElement>(".composer textarea")?.focus();
+  };
+  const pasteTitle = (p: { n: number; lines: number }) => t("Pasted text #{n}, lines: {lines}", { n: p.n, lines: p.lines });
   const removePaste = (n: number) => {
     const p = pastes.find((x) => x.n === n);
     if (!p) return;
@@ -762,10 +786,12 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
             ))}
             {Array.from({ length: uploading }, (_, i) => <span key={`up${i}`} title={t("Uploading…")} className="h-14 w-14 animate-pulse rounded-lg bg-[var(--panel-2)]" />)}
             {pastes.map((p) => (
-              <span key={p.n} title={p.text.split("\n").slice(0, 12).join("\n")} data-paste-chip
-                className="flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--panel-2)] px-2 py-1 font-mono text-[11.5px] text-[var(--muted)]">
-                {pasteToken(p)}
-                <button onClick={() => removePaste(p.n)} title={t("Remove")} className="rounded p-0.5 hover:text-[var(--fg)]">
+              <span key={p.n} data-paste-chip
+                className="flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--panel-2)] py-1 pl-2 pr-1 text-xs text-[var(--muted)]">
+                <button type="button" onClick={() => setViewing(p.n)} title={t("Open and edit")} data-paste-open className="flex items-center gap-1.5 hover:text-[var(--accent)]">
+                  <Icon name="file" size={12} />{pasteTitle(p)}
+                </button>
+                <button type="button" aria-label={t("Remove")} onClick={() => removePaste(p.n)} title={t("Remove")} className="rounded p-0.5 hover:text-[var(--fg)]">
                   <Icon name="plus" size={11} className="rotate-45" />
                 </button>
               </span>
@@ -899,6 +925,7 @@ export const Pane = memo(function Pane({ handleRef, api, connected, models, ndMo
             <span className="text-[var(--accent)]">❝</span> {t("Reply to selection")}
           </button>
         )}
+        {viewed && <PasteView key={viewed.n} text={viewed.text} title={pasteTitle(viewed)} onSave={(text) => savePaste(viewed.n, text)} onInline={(text) => inlinePaste(viewed.n, text)} onClose={() => setViewing(null)} />}
         {editing && <ImageEditor src={editing} onCancel={() => setEditing(null)} onDone={(png, url) => void saveImage(png, url)} />}
       </section>
       </ImageReader.Provider>
