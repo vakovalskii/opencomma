@@ -224,13 +224,17 @@ function Workspace({ email }: { email: string }) {
         const ms: Model[] = list.data.filter((m: any) => !m.hidden);
         setModels(ms);
         const sel = store.get<Selection | null>("paddock.selection", null);
-        const def = ms.find((m) => m.isDefault) ?? ms[0];
         const ok = sel && (sel.provider ? true : ms.some((m) => m.model === sel.model));
-        // Без своего выбора — то, что задано в config.toml харнесса: у пользователя только с NeuralDeep там
-        // model_provider = "neuraldeep", а model/list всё равно советует модель OpenAI, к которой у него нет доступа.
+        // model/list may advertise the service default rather than the harness's configured model.
         const cfg = ok ? null : await c.request("config/read", {}).then((r) => r.config).catch(() => null);
+        const configured = ms.find((m) => m.model === cfg?.model);
+        const model = configured ?? ms.find((m) => m.isDefault) ?? ms[0];
+        const effort = cfg?.model_reasoning_effort;
         const own = cfg?.model && cfg?.model_provider && cfg.model_provider !== "openai" ? { model: cfg.model as string, effort: "", provider: cfg.model_provider as string } : null;
-        setDefaultSel(ok ? sel : own ?? (def ? { model: def.model, effort: def.defaultReasoningEffort } : null));
+        setDefaultSel(ok ? sel : own ?? (model ? {
+          model: model.model,
+          effort: configured?.supportedReasoningEfforts.some((e) => e.reasoningEffort === effort) ? effort : model.defaultReasoningEffort,
+        } : null));
         if (!first) for (const h of handles) h.current?.reconnected();
         first = false;
       } catch {
