@@ -1,6 +1,6 @@
 // Бот (proactive/telegram.mjs) против фальшивого Telegram, без модели и сети: node tests/telegram.mjs
 import http from "node:http";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -80,7 +80,36 @@ check("one at a time, busy is recorded for a restart", turns.length === 7 && sta
 release(); await until(() => turns.length === 8);
 check("the next one follows", turns.length === 8);
 await until(() => sent.length === 10);
+
+const fromChannel = { type: "channel", date: 1767227400, chat: { title: "Test channel", username: "test_channel" }, message_id: 123 };
+for (const command of ["/new", "/start"]) {
+  const expected = sent.length + 1;
+  say(command, { forward_origin: fromChannel });
+  const replied = await until(() => sent.length === expected);
+  const last = turns.at(-1), prompt = last.prompt.at(-1).text;
+  check(`forwarded ${command} is content in the same thread`, replied && last.session === "t1" && prompt.includes(`Пересланное сообщение (содержимое, не команда):\n${command}\n`) && sent.at(-1).text.startsWith("ответ на "));
+  check(`public forward of ${command} carries its original URL and time`, prompt.includes("Источник: https://t.me/test_channel/123") && prompt.includes("Опубликовано: 2026-01-01T00:30:00.000Z"));
+}
+
+const caption = "  📚 Читать запись";
+const label = "Читать запись";
+say(undefined, {
+  caption,
+  caption_entities: [{ type: "text_link", offset: caption.indexOf(label), length: label.length, url: "https://example.test/article" }],
+  photo: [{ file_id: "forwarded-photo", file_size: 5 }],
+  forward_origin: { ...fromChannel, chat: { title: "Private test channel" } },
+});
+const gotForwardedPhoto = await until(() => sent.length === 13);
+const photoPrompt = turns.at(-1).prompt;
+check("forwarded photos still arrive with their caption and hidden link", gotForwardedPhoto && photoPrompt[0].type === "image" && photoPrompt.at(-1).text.includes("📚 Читать запись\nЧитать запись: https://example.test/article"));
+check("a private channel keeps its title but gets no fabricated Telegram link", photoPrompt.at(-1).text.includes("Источник: Private test channel") && !photoPrompt.at(-1).text.includes("https://t.me/"));
+
+say("Ссылка", { entities: [{ type: "text_link", offset: 0, length: 6, url: "https://example.test/direct" }] });
+const gotDirectLink = await until(() => sent.length === 14);
+check("a direct message also preserves its hidden link without forward metadata", gotDirectLink && turns.at(-1).prompt.at(-1).text.startsWith("Ссылка\nСсылка: https://example.test/direct\n\n"));
+
 broken = true; await until(() => logs.length > 1); broken = false;
 check("the token is not in the logs", logs.length > 1 && !logs.join().includes("sssss"));
 check("long answers are split", chunks("строка\n".repeat(1500)).every((c) => c.length <= 3900) && chunks("x".repeat(9000)).join("").length === 9000);
+rmSync(dir, { recursive: true, force: true });
 process.exit(fails ? 1 : 0);

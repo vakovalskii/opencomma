@@ -58,7 +58,8 @@ file name, because the nightly cleanup rewrites `generated.at`. Every run, quiet
 `proactive/telegram.mjs` long-polls the bot and passes messages to the agent as one Codex thread, which is also visible in the cockpit.
 
 - Only the private chat with the configured id is served; everyone else is ignored without an answer.
-- Text and photos in, plain text out. Pictures the agent makes stay in the cockpit. `/new` starts a new thread.
+- Text and photos in, plain text out. Pictures the agent makes stay in the cockpit. `/new` starts a new thread when sent directly, not when forwarded.
+- The agent receives hidden links in text and photo captions. Forwarded posts keep the original timestamp and channel source when Telegram provides them; only public channels get a direct post link.
 - The agent sees what was sent since the person's last message (up to three notifications) or the message being replied to.
 - Messages are handled one at a time. A restart in the middle of an answer is reported to the person.
 - State (offset, thread, last notifications) is in `telegram.json` in the `proactive-<user>` volume. The token is kept out of logs.
