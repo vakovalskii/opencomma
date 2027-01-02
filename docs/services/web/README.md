@@ -19,6 +19,7 @@ links:
 | `web/components/pane.tsx` | a single pane: thread, turns, editing, model, composer, statusline |
 | `web/components/sections.tsx` | sidebar sections: background jobs, memory, browser, connections, proxy |
 | `web/components/local-file.tsx` | links to files in the agent's container (`sandbox:/workspace/…`, `/workspace/…`): viewer and download |
+| `web/components/preview.tsx`, `web/lib/preview.ts` | HTML pages, slides and documents shown in the chat, see below |
 | `web/lib/jobs.ts` | job names and cron in human words |
 | `web/components/notifications.tsx` | the “News and reports” feed and the bell: job results and proposals, see [proactive.md](../../reference/proactive.md) |
 | `web/lib/messages.ts` | harness events → messages and tool cards |
@@ -34,6 +35,15 @@ A message sent during a turn goes to `turn/steer` with a `clientUserMessageId` s
 as a part of kind `steer`, because there is still one turn. It is "queued" until Codex echoes it back as a `userMessage`.
 If the turn ends before Codex reads it, or Codex refuses (`/compact` and `/review` cannot be steered), the text returns to the input;
 if the turn had already ended, it goes as a new one.
+
+## Showing files: HTML, PPTX, PDF, DOCX
+
+- **HTML** runs in an iframe with `sandbox="allow-scripts allow-popups …"` and no `allow-same-origin`: it cannot read the session or the UI.
+  Neighbouring files (styles, scripts, pictures) are inlined first, because the frame cannot reach the container. `localStorage` is an in-memory stub.
+- **PPTX, PPT, ODP, PDF, DOCX, DOC, ODT, RTF** are turned into page pictures by `file-preview` inside the person's own container (LibreOffice + poppler),
+  called through `command/exec`. Pictures also work on iPhone, where a PDF in a frame shows one page. Up to 150 pages; cached in `/tmp/opencomma-preview`.
+- Fonts that are not in the image are replaced, animations and video are not shown: the original is behind “Download”.
+- Test: `node tests/preview.mjs`.
 
 ## Connection
 

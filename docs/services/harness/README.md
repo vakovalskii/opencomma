@@ -17,4 +17,5 @@ links:
 - Volumes: `harness-home-<user>` (`~/.codex`), `workspace-<user>` (`/workspace`). The admin additionally gets the web UI sources mounted at `/workspace/paddock-web`, so their Codex can edit and deploy the UI.
 - Network: only `core` (internal). Internet goes through `HTTPS_PROXY=http://egress:8080`.
 - `codex/config.toml`: `sandbox_mode = "danger-full-access"` (the container is the sandbox), `approval_policy = "on-request"`. Editable from the web UI.
+- `file-preview <file>` (`harness/file-preview.py`): slides and documents → page pictures, for the web UI and for the agent's own check. `python-pptx` is installed for making PPTX.
 - Codex keeps sessions forever; see roadmap 3.6.

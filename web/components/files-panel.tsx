@@ -4,6 +4,9 @@ import type { ChangedFile } from "@/lib/messages";
 import { t } from "@/lib/i18n";
 import { Icon } from "./icons";
 import { FileView } from "./markdown";
+import { Viewer } from "./local-file";
+import { previewKind } from "@/lib/preview";
+import { createPortal } from "react-dom";
 
 const mark = {
   add: { sign: "A", color: "var(--green)", title: "added" },
@@ -19,6 +22,7 @@ export function FilesPanel({ files, cwd, readFile }: {
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<"diff" | "file">("diff");
   const [content, setContent] = useState<{ path: string; text: string } | { path: string; error: string } | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
   const file = files.find((f) => f.path === selected) ?? null;
   const rel = (p: string) => (cwd && p.startsWith(cwd + "/") ? p.slice(cwd.length + 1) : p);
 
@@ -42,6 +46,10 @@ export function FilesPanel({ files, cwd, readFile }: {
           <Icon name="file" size={15} className="ml-1.5 text-[var(--teal)]" />
         )}
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{file ? rel(file.path) : t("Files · {n}", { n: files.length })}</span>
+        {file && file.kind !== "delete" && previewKind(file.path) && (
+          <button onClick={() => setPreview(file.path.startsWith("/") ? file.path : `${cwd ?? "/workspace"}/${file.path}`)} className="rounded-lg bg-[var(--panel)] px-2.5 py-1.5 text-xs hover:text-[var(--accent)]">{t("Preview")}</button>
+        )}
+        {preview && createPortal(<Viewer path={preview} onClose={() => setPreview(null)} />, document.body)}
         {file && (
           <div className="flex rounded-lg bg-[var(--panel)] p-0.5 text-xs">
             {(["diff", "file"] as const).map((tb) => (

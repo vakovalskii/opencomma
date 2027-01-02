@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n";
 import { Icon } from "./icons";
 import { isLocalImage, LocalImage } from "./local-image";
 import { LocalFile, localPath } from "./local-file";
+import { previewKind } from "@/lib/preview";
 
 function textOf(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -50,6 +51,11 @@ export function Markdown({ text }: { text: string }) {
             const file = localPath(p.href ?? "");
             if (file) return <LocalFile path={file}>{p.children}</LocalFile>;
             return p.href ? <a {...p} target="_blank" rel="noreferrer noopener" /> : <>{p.children}</>; // отрезанный или пустой адрес — просто текст
+          },
+          // `/workspace/…/x.pptx` без ссылки: то, что умеем показать, открываем так же, как ссылку
+          code: ({ node, ...p }) => {
+            const file = typeof p.children === "string" && !/\s*\n/.test(p.children) ? localPath(p.children.trim()) : null;
+            return file && previewKind(file) ? <LocalFile path={file}>{p.children}</LocalFile> : <code {...p} />;
           },
           pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
           // ![…](/workspace/…/x.png) — файл у харнесса, показываем миниатюрой

@@ -37,3 +37,6 @@ updated: 2027-01-01
 - **`docker cp` into a running gVisor container is not visible inside** — rebuild the image or mount a folder.
 - **A rule in `AGENTS.md` may be read and skipped.** What must happen next is printed by the command the agent has just run (`acquaint`).
 - **Restarting a harness kills its running turn** — first check that the last event in its sessions is `task_complete`. Use `--no-deps` when restarting only `proactive-<user>`.
+- **LibreOffice 7.4 drops colour emoji when it exports to PDF** — the harness image has Symbola (outline emoji) instead of Noto Color Emoji.
+- **LibreOffice opens a damaged PPTX as plain text** and draws garbage with exit code 0 — `file-preview` checks the zip first.
+- **`#anchor` links inside `srcdoc` resolve against the parent page** — the preview sets `<base href="about:srcdoc">`.

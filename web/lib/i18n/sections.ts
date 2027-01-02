@@ -84,6 +84,16 @@ const ru: Record<string, string> = {
   "Couldn't open the file: {error}": "Не удалось открыть файл: {error}",
   "This file can't be shown here, download it.": "Этот файл здесь не показать, скачайте его.",
   "Download": "Скачать",
+  "Page": "Страница",
+  "Code": "Код",
+  "Preview": "Просмотр",
+  "Full screen": "На весь экран",
+  "Preparing the pages, the first time takes up to a minute…": "Готовлю страницы, в первый раз до минуты…",
+  "Couldn't show the file: {error}. You can download it.": "Не удалось показать файл: {error}. Его можно скачать.",
+  "Pages: {n}": "Страниц: {n}",
+  "Shown: {n} of {total}": "Показано: {n} из {total}",
+  "Previous": "Назад",
+  "Next": "Вперёд",
   "Put a home or residential proxy here so that marketplaces and classifieds don't ban the data-center IP. Model traffic doesn't go this way.": "Сюда ставят домашний или резидентский прокси, чтобы маркетплейсы и доски объявлений не банили адрес дата-центра. Трафик модели сюда не идёт.",
 };
 

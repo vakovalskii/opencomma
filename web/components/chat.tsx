@@ -596,8 +596,8 @@ function Workspace({ email }: { email: string }) {
       )}
       {settingsOpen && <Settings email={email} account={account} models={models} ndModels={ndModels} reloadNeuralDeep={loadNeuralDeep} request={request} loginEvent={loginEvent} onClose={() => setSettingsOpen(false)} />}
       {filesOpen && (
-        <SidePanel tab={sideTab} setTab={chooseSideTab} act={act} states={states} visible={visible} activePane={activePane}
-          titleOf={titleOf} readFile={readFile} onFocusPane={focusPane} snapshotNow={snapshotNow} restore={restoreSnapshot} onClose={() => setFilesOpen(false)} />
+        <ImageReader.Provider value={reader}><SidePanel tab={sideTab} setTab={chooseSideTab} act={act} states={states} visible={visible} activePane={activePane}
+          titleOf={titleOf} readFile={readFile} onFocusPane={focusPane} snapshotNow={snapshotNow} restore={restoreSnapshot} onClose={() => setFilesOpen(false)} /></ImageReader.Provider>
       )}
     </div>
   );

@@ -3,14 +3,15 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { t } from "@/lib/i18n";
 import { Icon } from "./icons";
 
-type Reader = (path: string) => Promise<string>; // → data: URL
+type Request = (m: string, p: unknown) => Promise<any>;
+type Reader = ((path: string) => Promise<string>) & { request: Request }; // → data: URL; request — для просмотра, которому нужна команда в контейнере
 export const ImageReader = createContext<Reader | null>(null);
 
 const cache = new Map<string, Promise<string>>();
 const mime = (p: string) => (/\.jpe?g$/i.test(p) ? "image/jpeg" : /\.webp$/i.test(p) ? "image/webp" : /\.gif$/i.test(p) ? "image/gif" : /\.png$/i.test(p) ? "image/png" : "application/octet-stream");
 
-export function makeReader(request: (m: string, p: unknown) => Promise<any>): Reader {
-  return (path) => {
+export function makeReader(request: Request): Reader {
+  const read = (path: string): Promise<string> => {
     // Картинки не меняются, а документ агент мог только что поправить: его читаем заново.
     if (!isLocalImage(path)) return request("fs/readFile", { path }).then((r) => `data:${mime(path)};base64,${r.dataBase64}`);
     if (!cache.has(path))
@@ -20,6 +21,7 @@ export function makeReader(request: (m: string, p: unknown) => Promise<any>): Re
       }));
     return cache.get(path)!;
   };
+  return Object.assign(read, { request });
 }
 
 export const isLocalImage = (src: string) => src.startsWith("/") && /\.(png|jpe?g|webp|gif)$/i.test(src);
