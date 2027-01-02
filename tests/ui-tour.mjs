@@ -122,7 +122,7 @@ await step("меню нового чата в папке", async () => {
   await page.mouse.click(900, 600);
 });
 
-for (const t of ["Аккаунт ChatGPT", "NeuralDeep", "Codex", "Прокси", "Вход в морду"]) {
+for (const t of ["ChatGPT", "NeuralDeep", "Codex", "Прокси", "Вход"]) {
   await step(`настройки: ${t}`, async () => {
     if (!(await page.$(".fixed.inset-0"))) await page.click('[title="Настройки"]');
     await tab(t);

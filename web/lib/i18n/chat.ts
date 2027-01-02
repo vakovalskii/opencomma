@@ -51,7 +51,7 @@ const ru: Record<string, string> = {
   "Allow": "Разрешить",
   "For this session": "На всю сессию",
   "Deny": "Отказать",
-  "The UI doesn't support “{method}” requests yet — Codex can add it itself.": "Тип запроса «{method}» морда пока не умеет — Codex может доделать её сам.",
+  "The UI doesn't support “{method}” requests yet — Codex can add it itself.": "Тип запроса «{method}» OpenComma пока не умеет — Codex может доделать её сам.",
   "Question from tool": "Вопрос от инструмента",
   "Search chats…": "Поиск по чатам…",
   "open in a pane": "открыт в окне",

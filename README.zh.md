@@ -14,6 +14,134 @@
 
 基于 Paddock 网页控制台（MIT）。
 
+## 界面一览
+
+<img src="docs/images/en-chat.webp" alt="聊天：智能体读取文件、运行命令、搜索网页并用表格回答" width="100%">
+
+### 首次启动
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-login.webp" alt="1. 登录" width="100%">
+
+**1. 登录**：使用安装时创建的邮箱和密码。
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-model.webp" alt="2. 连接模型" width="100%">
+
+**2. 连接模型**：Settings → ChatGPT account → Get code。打开链接并输入代码；也可以粘贴 OpenAI API 密钥。
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-welcome.webp" alt="3. 打个招呼" width="100%">
+
+**3. 打个招呼**，或者直接交给它一件事。
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-connections.webp" alt="4. 连接数据源" width="100%">
+
+**4. 连接数据源**：在 “Connections” 中添加 Telegram 机器人、聊天记录、ChatGPT 导出、Bitrix24。
+
+</td>
+</tr>
+</table>
+
+### 日常使用
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-news.webp" alt="News and reports" width="100%">
+
+**News and reports**：智能体的发现和建议，最新的在最上面。
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-jobs.webp" alt="Background jobs" width="100%">
+
+**Background jobs**：它在关注什么、何时运行，以及每次运行的日志。在聊天中即可添加或修改任务。
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-memory.webp" alt="Memory" width="100%">
+
+**Memory**：它对你的了解，以 markdown 文件图谱呈现。
+
+</td>
+</tr>
+</table>
+
+### 常用设置
+
+点击左下角的齿轮打开设置。通常只需设置一次：
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-settings-codex.webp" alt="Codex" width="100%">
+
+</td>
+<td valign="top">
+
+**Codex**
+
+默认模型和推理强度、网页搜索、自定义指令。这里使用 “never ask” 和完全访问是正常的：容器本身就是沙箱。
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-settings-proxy.webp" alt="Proxies（仅管理员）" width="100%">
+
+</td>
+<td valign="top">
+
+**Proxies**（仅管理员）
+
+当服务器所在地无法访问模型 API 时需要。优先使用最上面的代理，其余为备用。智能体浏览器的代理在侧边栏的 “Proxy” 中。
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-settings-2fa.webp" alt="OpenComma login" width="100%">
+
+</td>
+<td valign="top">
+
+**OpenComma login**
+
+修改密码并启用 2FA：输入密码，用 Authy 或 Google Authenticator 扫描二维码，保存备用代码。
+
+</td>
+</tr>
+</table>
+
+### 手机端
+
+在手机上打开网站并添加到主屏幕，即可像应用一样使用。
+
+<img src="docs/images/en-phone-chat.webp" alt="手机端" width="280"> <img src="docs/images/en-phone-news.webp" alt="手机端" width="280">
+
+<sub>界面提供英文和俄文，截图为英文版。图中的人物和数据均为虚构。重新截图：<code>node tests/screenshots.mjs</code>。</sub>
+
 ## 为什么叫逗号
 
 句号结束一句话，逗号让它继续。这个智能体也一样：它记得你停在哪里，并从那里接着做。*Comma*（逗号）与 *coma*（昏迷）只差一个字母，而多数助手在你关掉标签页后就陷入“昏迷”。它不会：你睡觉时，定时任务照常运行。
@@ -53,11 +181,13 @@
 
 | id | 时间 | 作用 |
 |---|---|---|
-| `bootstrap` | 每小时 | 创建或修复 `/workspace/me` |
-| `sources` | 每 15 分钟 | Bitrix24、新的 Telegram 和 ChatGPT 导出、浏览器中的实时 Telegram → `/workspace/sources` |
-| `observe` | 每 30 分钟 | 从聊天、代码和数据源中提取稳定事实 → 本体，并写当日摘要 |
+| `bootstrap` | 4:15 | 创建或修复 `/workspace/me` |
+| `sources` | 8:00、20:00 | Bitrix24、新的 Telegram 和 ChatGPT 导出、浏览器中的实时 Telegram → `/workspace/sources` |
+| `observe` | 10:00、14:00、18:00、22:00 | 从聊天、代码和数据源中提取稳定事实 → 本体，并写当日摘要 |
 | `morning` | 工作日 9:00 | 在 `inbox/` 中给出今天的 1–3 条建议 |
 | `curate` | 3:30 | 合并重复、清理过时事实、重建索引和图谱 |
+
+时间以你浏览器的时区为准。
 
 在容器中添加自己的任务：`docker compose exec proactive-<user> node proactive.mjs add <id> "<cron>" "<任务>"`。另有 `list`、`run <id>`、`enable`、`disable`。
 
@@ -202,7 +332,7 @@ export OPENCOMMA_TOKEN=$(cat secrets/integrations/me.token)
 
 - **Bitrix24**：带 `im` 权限的入站 webhook。在 harness 环境中设置 `BITRIX24_WEBHOOK`。
 - **Telegram 归档**：Telegram Desktop → 导出，JSON 格式。把 `result.json` 放入 `/workspace/inbox/telegram/`。
-- **Telegram 实时会话**：`docker compose --profile browser up -d browser-<user>`，通过 KasmVNC（经 SSH 隧道）扫码登录一次。智能体通过 CDP 读取标签页。
+- **Telegram 实时会话**：`docker compose --profile browser up -d browser-<user>`，然后在界面的 “Agent's browser” 中扫码登录一次。智能体通过 CDP 读取标签页。
 - **ChatGPT**：Settings → Data controls → Export。把 `conversations.json` 放入 `/workspace/inbox/chatgpt/`。
 
 ## 在浏览器中
@@ -212,9 +342,7 @@ OpenComma 不只显示文字，还原生呈现 Codex 的所有动作：生成的
 ## 状态
 
 原型，已在真实虚拟机上运行。实时审计（`tests/live/audit.mjs`）全部通过：模型选择、聊天、shell 工具、重连后的记忆、steering、免审批运行、破坏性命令防护、egress（可访问模型 API，元数据和直连出口被屏蔽）、本体写入、自我认知、图像生成、视觉、ACP。待完成：
-- 无需 SSH 隧道的浏览器登录；
-- 在界面中编辑任务；
-- 在界面中浏览本体（ontoship 图谱）；
+- 在界面中编辑任务（目前通过聊天）；
 - 浏览器中的实时语音（Codex `in_app_voice`）。
 
 ## 许可证

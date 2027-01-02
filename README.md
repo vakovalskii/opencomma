@@ -14,6 +14,134 @@ Architecture on one page: [docs/architecture.html](docs/architecture.html). Secu
 
 Built on the Paddock web cockpit (MIT).
 
+## What it looks like
+
+<img src="docs/images/en-chat.webp" alt="A chat: the agent reads files, runs commands, searches the web and answers with a table" width="100%">
+
+### First start
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-login.webp" alt="1. Sign in" width="100%">
+
+**1. Sign in** with the email and password created at install.
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-model.webp" alt="2. Connect the model" width="100%">
+
+**2. Connect the model**: Settings → ChatGPT account → Get code. Open the link and enter the code; or paste an OpenAI API key.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-welcome.webp" alt="3. Say hello" width="100%">
+
+**3. Say hello** or give it something to do right away.
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-connections.webp" alt="4. Connect sources" width="100%">
+
+**4. Connect sources** in “Connections”: a Telegram bot, chat history, ChatGPT export, Bitrix24.
+
+</td>
+</tr>
+</table>
+
+### Every day
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-news.webp" alt="News and reports" width="100%">
+
+**News and reports**: what the agent found and suggests, newest first.
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-jobs.webp" alt="Background jobs" width="100%">
+
+**Background jobs**: what it watches, when, and the log of every run. To add or change one, ask in chat.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-memory.webp" alt="Memory" width="100%">
+
+**Memory**: what it knows about you, as a graph of markdown files.
+
+</td>
+</tr>
+</table>
+
+### Typical settings
+
+Settings open with the gear at the bottom left. What is usually set once:
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-settings-codex.webp" alt="Codex" width="100%">
+
+</td>
+<td valign="top">
+
+**Codex**
+
+Default model and effort, web search, your own instructions. “Never ask” and full access are normal here: the container is the sandbox.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-settings-proxy.webp" alt="Proxies (admin only)" width="100%">
+
+</td>
+<td valign="top">
+
+**Proxies** (admin only)
+
+Needed when model APIs are blocked where the server is. The top one is used first, the rest are fallbacks. The proxy for the agent's browser is in the “Proxy” section of the sidebar.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/en-settings-2fa.webp" alt="OpenComma login" width="100%">
+
+</td>
+<td valign="top">
+
+**OpenComma login**
+
+Change the password and turn on 2FA: enter the password, scan the QR in Authy or Google Authenticator, save the backup codes.
+
+</td>
+</tr>
+</table>
+
+### On the phone
+
+Open the site on the phone and add it to the home screen: it works as an app.
+
+<img src="docs/images/en-phone-chat.webp" alt="On the phone" width="280"> <img src="docs/images/en-phone-news.webp" alt="On the phone" width="280">
+
+<sub>The person and the data in the pictures are invented. Retake them with <code>node tests/screenshots.mjs</code>.</sub>
+
 ## Why a comma
 
 A dot ends the sentence. A comma keeps it going, and so does the agent: it remembers where you stopped and picks up from there. *Comma* is also one letter away from *coma*, the state most assistants fall into when you close the tab. This one stays awake: scheduled jobs run while you sleep.
@@ -65,11 +193,13 @@ The memory about you lives in `/workspace/me` as markdown + git in the [ontoship
 
 | id | when | what it does |
 |---|---|---|
-| `bootstrap` | hourly | creates or repairs `/workspace/me` |
-| `sources` | every 15 min | Bitrix24, new Telegram and ChatGPT exports, live Telegram from the browser → `/workspace/sources` |
-| `observe` | every 30 min | lasting facts from chats, code and sources → ontology, plus a daily summary |
+| `bootstrap` | 4:15 | creates or repairs `/workspace/me` |
+| `sources` | 8:00, 20:00 | Bitrix24, new Telegram and ChatGPT exports, live Telegram from the browser → `/workspace/sources` |
+| `observe` | 10:00, 14:00, 18:00, 22:00 | lasting facts from chats, code and sources → ontology, plus a daily summary |
 | `morning` | weekdays 9:00 | 1–3 suggestions for today in `inbox/` |
 | `curate` | 3:30 | duplicates, stale facts, indexes and the graph |
+
+Times are in the time zone of your browser.
 
 Add your own job from the container: `docker compose exec proactive-<user> node proactive.mjs add <id> "<cron>" "<task>"`. There are also `list`, `run <id>`, `enable` and `disable`.
 
@@ -214,7 +344,7 @@ The agent, its memory and the ontology live on the server, so the same OpenComma
 
 - **Bitrix24**: an incoming webhook with the `im` scope. Set `BITRIX24_WEBHOOK` in the harness environment.
 - **Telegram, archive**: Telegram Desktop → Export, JSON format. Put `result.json` into `/workspace/inbox/telegram/`.
-- **Telegram, live session**: `docker compose --profile browser up -d browser-<user>`, sign in once by QR through KasmVNC (over an SSH tunnel). The agent reads the tabs over CDP.
+- **Telegram, live session**: `docker compose --profile browser up -d browser-<user>`, then sign in once by QR in the “Agent's browser” section of the UI. The agent reads the tabs over CDP.
 - **ChatGPT**: Settings → Data controls → Export. Put `conversations.json` into `/workspace/inbox/chatgpt/`.
 
 ## In the browser
@@ -224,9 +354,7 @@ OpenComma shows what Codex does natively, not only text: generated images, image
 ## Status
 
 Prototype running on a live VM. The live audit (`tests/live/audit.mjs`) passes: model pick, chat, shell tools, memory across reconnects, steering, no approvals, destructive-command guard, egress (model API reachable, metadata and direct exits blocked), ontology writes, self-awareness, image generation, vision, ACP. Still ahead:
-- browser sign-in without an SSH tunnel;
-- editing jobs from the UI;
-- browsing the ontology in the UI (ontoship graph);
+- editing jobs from the UI (now through chat);
 - realtime voice (Codex `in_app_voice`) in the browser.
 
 ## License

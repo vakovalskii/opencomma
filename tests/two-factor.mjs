@@ -29,7 +29,7 @@ const check = (name, ok, extra = "") => { if (!ok) fails++; console.log(`${ok ? 
 const clickText = (sel, t) => page.evaluate((s, t) => { const el = [...document.querySelectorAll(s)].find((e) => e.innerText.trim() === t); el?.click(); return !!el; }, sel, t);
 const openWebTab = async () => {
   await page.click('[title="Настройки"]');
-  await clickText(".fixed.inset-0 button", "Вход в морду");
+  await clickText(".fixed.inset-0 button", "Вход");
   await page.waitForFunction(() => /Двухфакторный вход/.test(document.querySelector(".fixed.inset-0").innerText), { timeout: 10000 });
 };
 const login = async () => {
@@ -45,7 +45,7 @@ try {
   await login();
   await page.waitForFunction(() => document.body.innerText.includes("Лимиты Codex"), { timeout: 20000 });
   await openWebTab();
-  const fa = '.fixed.inset-0 input[placeholder="подтверди паролем от морды"]';
+  const fa = '.fixed.inset-0 input[placeholder="подтверди паролем OpenComma"]';
   await page.type(fa, PASS);
   await clickText(".fixed.inset-0 button", "Включить 2FA");
   await page.waitForSelector('.fixed.inset-0 img[alt^="QR"]', { timeout: 10000 });

@@ -14,6 +14,134 @@
 
 Основа — веб-кокпит Paddock (MIT).
 
+## Как это выглядит
+
+<img src="docs/images/ru-chat.webp" alt="Чат: агент читает файлы, выполняет команды, ищет в сети и отвечает таблицей" width="100%">
+
+### Первый запуск
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/ru-login.webp" alt="1. Войдите" width="100%">
+
+**1. Войдите** с почтой и паролем, которые создали при установке.
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/images/ru-model.webp" alt="2. Подключите модель" width="100%">
+
+**2. Подключите модель**: Настройки → ChatGPT → «Получить код». Откройте ссылку и введите код; или вставьте API-ключ OpenAI.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/ru-welcome.webp" alt="3. Познакомьтесь" width="100%">
+
+**3. Познакомьтесь** с агентом или сразу дайте ему дело.
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/images/ru-connections.webp" alt="4. Подключите источники" width="100%">
+
+**4. Подключите источники** в разделе «Подключения»: Telegram-бота, историю чатов, выгрузку ChatGPT, Bitrix24.
+
+</td>
+</tr>
+</table>
+
+### Каждый день
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/ru-news.webp" alt="Новости и отчёты" width="100%">
+
+**Новости и отчёты**: что агент нашёл и что предлагает, свежее сверху.
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/images/ru-jobs.webp" alt="Фоновые задачи" width="100%">
+
+**Фоновые задачи**: за чем он следит, когда, и журнал каждого запуска. Добавить или изменить задачу можно в чате.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/ru-memory.webp" alt="Память" width="100%">
+
+**Память**: что он о вас знает, в виде графа markdown-файлов.
+
+</td>
+</tr>
+</table>
+
+### Типовые настройки
+
+Настройки открываются шестерёнкой слева внизу. Что обычно задают один раз:
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/ru-settings-codex.webp" alt="Codex" width="100%">
+
+</td>
+<td valign="top">
+
+**Codex**
+
+Модель и усилие по умолчанию, веб-поиск, свои инструкции. «Никогда не спрашивать» и полный доступ здесь нормальны: песочница — это сам контейнер.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/ru-settings-proxy.webp" alt="Прокси (только админ)" width="100%">
+
+</td>
+<td valign="top">
+
+**Прокси** (только админ)
+
+Нужны, если там, где стоит сервер, API моделей закрыты. Сначала берётся верхний, остальные запасные. Прокси для браузера агента — в разделе «Прокси» в боковой панели.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/images/ru-settings-2fa.webp" alt="Вход" width="100%">
+
+</td>
+<td valign="top">
+
+**Вход**
+
+Смена пароля и 2FA: введите пароль, отсканируйте QR в Authy или Google Authenticator, сохраните резервные коды.
+
+</td>
+</tr>
+</table>
+
+### На телефоне
+
+Откройте сайт на телефоне и добавьте на главный экран: он работает как приложение.
+
+<img src="docs/images/ru-phone-chat.webp" alt="На телефоне" width="280"> <img src="docs/images/ru-phone-news.webp" alt="На телефоне" width="280">
+
+<sub>Человек и данные на картинках вымышлены. Переснять: <code>node tests/screenshots.mjs</code>.</sub>
+
 ## Почему запятая
 
 Точка заканчивает предложение, запятая продолжает. Агент тоже продолжает: помнит, на чём вы остановились, и идёт дальше. А ещё *comma* созвучна с комой, в которую обычный ассистент впадает, как только закрыли вкладку. Этот не впадает: задачи по расписанию идут, пока вы спите.
@@ -53,11 +181,13 @@
 
 | id | когда | что делает |
 |---|---|---|
-| `bootstrap` | каждый час | создаёт или чинит `/workspace/me` |
-| `sources` | каждые 15 мин | Bitrix24, новые экспорты Telegram и ChatGPT, живой Telegram из браузера → `/workspace/sources` |
-| `observe` | каждые 30 мин | устойчивые факты из чатов, кода и источников → онтология, сводка дня |
+| `bootstrap` | 4:15 | создаёт или чинит `/workspace/me` |
+| `sources` | 8:00, 20:00 | Bitrix24, новые экспорты Telegram и ChatGPT, живой Telegram из браузера → `/workspace/sources` |
+| `observe` | 10:00, 14:00, 18:00, 22:00 | устойчивые факты из чатов, кода и источников → онтология, сводка дня |
 | `morning` | будни 9:00 | 1–3 предложения на сегодня в `inbox/` |
 | `curate` | 3:30 | дубли, устаревшие факты, индексы и граф |
+
+Время — по часовому поясу вашего браузера.
 
 Свою задачу можно добавить из контейнера: `docker compose exec proactive-<user> node proactive.mjs add <id> "<cron>" "<задача>"`. Есть также команды `list`, `run <id>`, `enable` и `disable`.
 
@@ -202,7 +332,7 @@ export OPENCOMMA_TOKEN=$(cat secrets/integrations/me.token)
 
 - **Bitrix24**: входящий вебхук со scope `im`. Задайте `BITRIX24_WEBHOOK` в окружении харнесса.
 - **Telegram, архив**: Telegram Desktop → Export, формат JSON. Положите `result.json` в `/workspace/inbox/telegram/`.
-- **Telegram, живая сессия**: `docker compose --profile browser up -d browser-<user>`, один раз войти по QR через KasmVNC (по SSH-туннелю). Агент читает вкладки через CDP.
+- **Telegram, живая сессия**: `docker compose --profile browser up -d browser-<user>`, затем один раз войти по QR в разделе «Браузер агента» в интерфейсе. Агент читает вкладки через CDP.
 - **ChatGPT**: Settings → Data controls → Export. Положите `conversations.json` в `/workspace/inbox/chatgpt/`.
 
 ## В браузере
@@ -212,9 +342,7 @@ OpenComma показывает то, что Codex делает нативно, �
 ## Статус
 
 Прототип, работает на живой ВМ. Живой аудит (`tests/live/audit.mjs`) проходит: выбор модели, чат, shell-инструменты, память между переподключениями, steering, работа без подтверждений, защита от разрушительных команд, egress (API модели доступен, метаданные и прямые выходы закрыты), запись в онтологию, самоосознание, генерация картинок, зрение, ACP. Что ещё впереди:
-- вход в браузер без SSH-туннеля;
-- редактирование задач из UI;
-- просмотр онтологии в UI (граф ontoship);
+- редактирование задач из UI (сейчас через чат);
 - голос в реальном времени (Codex `in_app_voice`) в браузере.
 
 ## Лицензия
