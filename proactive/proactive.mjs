@@ -205,7 +205,7 @@ if (cmd === "daemon") {
       idle(job).then((skip) => (skip ? console.log(`[proactive] skip ${job.id}: nothing to do`) : runJob(job))).finally(() => running.delete(job.id));
     }
   }, 10_000);
-  void listen((prompt, session) => acpTurn(prompt, { session }));
+  void listen((prompt, session) => acpTurn(prompt, { session }), timezone);
   console.log(`[proactive] daemon for ${USER} -> ${ACP_URL}`);
 } else if (cmd === "list") {
   for (const j of [...load(), ...agentJobs()]) console.log(`${j.enabled ? "on " : "off"} ${j.id.padEnd(16)} ${j.cron.padEnd(14)} ${j.last ? `${j.last.at} ${j.last.ok ? "ok" : "ERR"}` : "-"}`);

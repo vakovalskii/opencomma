@@ -15,6 +15,7 @@ Use a dedicated test user: suites create and archive chats, toggle tools and set
 |---|---|---|
 | `acquaint.mjs` | how often the agent may ask about the person; no server or model needed | `node tests/acquaint.mjs` |
 | `telegram.mjs` | the Telegram bot against a fake API: strangers ignored, one thread, context of notifications, restart, no token in logs | `node tests/telegram.mjs` |
+| `calendar.mjs` | Calendar proposals, approval and retry against fake Telegram and Google APIs; no OAuth credentials needed | `node tests/calendar.mjs` |
 | `schedule.mjs` | cron runs on the person's clock, job titles and the time zone are published | `node tests/schedule.mjs` |
 | `screenshots.mjs` | pictures for the READMEs in `docs/images`: the real UI on a fake Codex and an invented person (`screenshots-data.mjs`), en and ru; no server or model needed. Retake after visible UI changes | `npm i --no-save puppeteer-core && node tests/screenshots.mjs` |
 | `ui-tour.mjs` | 18 steps across the whole UI: login, answer, edit, model picker, tool cards, limits, folders, every settings tab, files panel, layouts; screenshots; archives its test chats | `HUB_PASS=… node tests/ui-tour.mjs /tmp/tour` |
