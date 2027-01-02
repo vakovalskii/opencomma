@@ -2,6 +2,7 @@
 // Разделы кокпита помимо чатов: новости (notifications.tsx), фоновые задачи, память, браузер, подключения, прокси.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
+import type { ConnectionCard } from "@/lib/connections";
 import { describeCron, fmtWhen, jobAbout, jobTitle, titlesOf, type Job, type JobRun } from "@/lib/jobs";
 import { ProxyTab } from "./settings";
 import { Icon, type IconName } from "./icons";
@@ -43,7 +44,7 @@ export type Jobs = ReturnType<typeof useJobs>;
 export function SectionView({ section, request, jobs, onBack, onDraft, onSection }: { section: Exclude<Section, "notifications">; request: Request; jobs: Jobs; onBack: () => void; onDraft: (text: string) => void; onSection: (s: Section) => void }) {
   if (section === "space") return <Space request={request} onBack={onBack} />;
   if (section === "jobs") return <JobsView {...jobs} onBack={onBack} onDraft={onDraft} />;
-  if (section === "connectors") return <Connections request={request} onBack={onBack} onDraft={onDraft} onBrowser={() => onSection("browser")} />;
+  if (section === "connectors") return <ConnectionSettings request={request} onBack={onBack} onDraft={onDraft} onBrowser={() => onSection("browser")} />;
   if (section === "browser") return (
     <div className="flex min-h-0 flex-1 flex-col" data-section>
       <Bar onBack={onBack} text={t("Sign in to Telegram, marketplaces or Bitrix24 here, and the agent will keep working in these sessions.")}>
@@ -188,7 +189,37 @@ function Upload({ request, kind }: { request: Request; kind: "telegram" | "chatg
 
 const action = "rounded-lg bg-[var(--panel-2)] px-3 py-1.5 text-sm hover:text-[var(--accent)] disabled:opacity-50";
 
-function Connections({ request, onBack, onDraft, onBrowser }: { request: Request; onBack: () => void; onDraft: (text: string) => void; onBrowser: () => void }) {
+type ConnectionProps = { request: Request; onBack: () => void; onDraft: (text: string) => void; onBrowser: () => void };
+
+function ConnectionSettings(props: ConnectionProps) {
+  const [connections, setConnections] = useState<ConnectionCard[] | null | "loading" | "error">("loading");
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/connections", { signal: controller.signal }).then(async (res) => {
+      if (!res.ok) throw new Error("Cannot load connections");
+      const data = await res.json();
+      setConnections(data.connections);
+    }).catch(() => { if (!controller.signal.aborted) setConnections("error"); });
+    return () => controller.abort();
+  }, []);
+
+  if (connections === null) return <Connections {...props} />;
+  return (
+    <Page title={t("Connections")} onBack={props.onBack}>
+      {connections === "loading" ? <p role="status">{t("loading…")}</p> :
+        connections === "error" ? <p role="alert">{t("Couldn't load connections.")}</p> :
+        connections.length === 0 ? <p>{t("No configured connections.")}</p> :
+        connections.map(({ title, description }, index) => (
+          <section key={index} className={card}>
+            <h2 className="font-semibold">{title}</h2>
+            {description && <p className="mt-1 text-sm text-[var(--muted)]">{description}</p>}
+          </section>
+        ))}
+    </Page>
+  );
+}
+
+function Connections({ request, onBack, onDraft, onBrowser }: ConnectionProps) {
   const [on, setOn] = useState<{ bot: boolean; bitrix: boolean } | null>(null);
   useEffect(() => {
     const has = (dir: string, name: string) => request("fs/readDirectory", { path: dir }).then((r) => r.entries.some((e: any) => e.fileName === name)).catch(() => false);
