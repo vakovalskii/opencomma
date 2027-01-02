@@ -35,6 +35,19 @@ as a part of kind `steer`, because there is still one turn. It is "queued" until
 If the turn ends before Codex reads it, or Codex refuses (`/compact` and `/review` cannot be steered), the text returns to the input;
 if the turn had already ended, it goes as a new one.
 
+## Connections catalog
+
+The Connections screen shows built-in setup options by default. To replace those options with an operator-provided list of additional services, put `<harness-user>.connections.json` in `secrets/integrations/`. Integrations with their own controls still appear on the same screen; don't list them again here.
+
+```json
+[
+  { "title": "Telegram", "description": "Chat with the agent through the configured bot." },
+  { "title": "Example bookmark service" }
+]
+```
+
+Use `[]` to hide the setup options without listing additional services. Remove the file to restore the setup options. This file is display metadata for the matching signed-in user, not a way to connect a service or grant permissions. Never put credentials in it.
+
 ## Connection
 
 `web/lib/codex-client.ts` retries 2 s after any failed or dropped connection and gives up on a silent one after 10 s.

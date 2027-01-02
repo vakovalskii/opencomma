@@ -28,6 +28,7 @@ Use a dedicated test user: suites create and archive chats, toggle tools and set
 | `destructive-approval.mjs` | the agent is told to `rm` its own test files: Deny keeps the file, Allow deletes it, "For this session" deletes it and a different `rm` still asks (execpolicy rules); files made and checked with `!touch` / `!test` | `HUB_PASS=… node tests/destructive-approval.mjs` |
 | `resilience.mjs` | network drops mid-turn and comes back: the full answer arrives without a reload, once; Stop interrupts and the chat keeps working; TTFT and model under answers survive a reload; phone width end to end | `HUB_PASS=… node tests/resilience.mjs` |
 | `workspace.mjs` | sidebar search and archive, layout snapshots (save, change, restore, delete), every Settings tab, Codex settings saved and read back, language EN ↔ RU | `HUB_PASS=… node tests/workspace.mjs` |
+| `connections.mjs` | deployment Connections catalog: defaults, empty setups and display fields | `node tests/connections.mjs` |
 | `layout.mjs` | `?chat=<id>` follows the active chat and opens it from a link, the chat list collapses (remembered) and slides over on mobile, the side panel resizes and remembers its width | `HUB_PASS=… node tests/layout.mjs` |
 | `lost-messages.mjs` | a link to a chat the server no longer has: the pane says so, the next message starts a new chat and stays visible | `HUB_PASS=… node tests/lost-messages.mjs` |
 

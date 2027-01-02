@@ -2,6 +2,7 @@
 // Разделы кокпита помимо чатов: новости (notifications.tsx), фоновые задачи, память, браузер, подключения, прокси.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
+import type { ConnectionCard } from "@/lib/connections";
 import { describeCron, fmtWhen, jobAbout, jobTitle, titlesOf, type Job, type JobRun } from "@/lib/jobs";
 import { ProxyTab } from "./settings";
 import { Icon, type IconName } from "./icons";
@@ -188,13 +189,28 @@ function Upload({ request, kind }: { request: Request; kind: "telegram" | "chatg
 
 const action = "rounded-lg bg-[var(--panel-2)] px-3 py-1.5 text-sm hover:text-[var(--accent)] disabled:opacity-50";
 
-function Connections({ request, onBack, onDraft, onBrowser }: { request: Request; onBack: () => void; onDraft: (text: string) => void; onBrowser: () => void }) {
-  const [on, setOn] = useState<{ bot: boolean; bitrix: boolean } | null>(null);
+type ConnectionProps = { request: Request; onBack: () => void; onDraft: (text: string) => void; onBrowser: () => void };
+
+function Connections({ request, onBack, onDraft, onBrowser }: ConnectionProps) {
+  const [connections, setConnections] = useState<ConnectionCard[] | null | "loading" | "error">("loading");
   useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/connections", { signal: controller.signal }).then(async (res) => {
+      if (!res.ok) throw new Error("Cannot load connections");
+      const data = await res.json();
+      setConnections(data.connections);
+    }).catch(() => { if (!controller.signal.aborted) setConnections("error"); });
+    return () => controller.abort();
+  }, []);
+
+  const [on, setOn] = useState<{ bot: boolean; bitrix: boolean } | null>(null);
+  const showSetup = connections === null;
+  useEffect(() => {
+    if (!showSetup) return;
     const has = (dir: string, name: string) => request("fs/readDirectory", { path: dir }).then((r) => r.entries.some((e: any) => e.fileName === name)).catch(() => false);
     void Promise.all([has("/workspace/.opencomma", "notify.json"), has("/workspace/sources", "bitrix24")]).then(([bot, bitrix]) => setOn({ bot, bitrix }));
-  }, [request]);
-  const item = (title: string, about: string, state: boolean | null, children?: React.ReactNode) => (
+  }, [request, showSetup]);
+  const item = (title: string, about: string, state: boolean | null, children?: React.ReactNode) => showSetup && (
     <div className={card}>
       <div className="flex items-center gap-2">
         <b className="text-[15px]">{title}</b>
@@ -213,6 +229,15 @@ function Connections({ request, onBack, onDraft, onBrowser }: { request: Request
       {item(t("Telegram history"), t("In Telegram Desktop: Settings → Advanced → Export Telegram data, JSON format. Upload the result.json file."), null, <Upload request={request} kind="telegram" />)}
       {item("ChatGPT", t("In ChatGPT: Settings → Data controls → Export data. Upload conversations.json from the archive."), null, <Upload request={request} kind="chatgpt" />)}
       {item("Bitrix24", t("The server administrator sets an incoming webhook with access to chats (BITRIX24_WEBHOOK). New chats are picked up twice a day."), on && on.bitrix)}
+      {connections === "loading" && <p role="status">{t("loading…")}</p>}
+      {connections === "error" && <p role="alert">{t("Couldn't load additional connections.")}</p>}
+      {Array.isArray(connections) && (connections.length === 0 ? <p>{t("No additional connections.")}</p> :
+        connections.map(({ title, description }, index) => (
+          <section key={index} className={card}>
+            <h2 className="font-semibold">{title}</h2>
+            {description && <p className="mt-1 text-sm text-[var(--muted)]">{description}</p>}
+          </section>
+        )))}
     </Page>
   );
 }
