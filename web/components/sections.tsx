@@ -44,7 +44,7 @@ export type Jobs = ReturnType<typeof useJobs>;
 export function SectionView({ section, request, jobs, onBack, onDraft, onSection }: { section: Exclude<Section, "notifications">; request: Request; jobs: Jobs; onBack: () => void; onDraft: (text: string) => void; onSection: (s: Section) => void }) {
   if (section === "space") return <Space request={request} onBack={onBack} />;
   if (section === "jobs") return <JobsView {...jobs} onBack={onBack} onDraft={onDraft} />;
-  if (section === "connectors") return <ConnectionSettings request={request} onBack={onBack} onDraft={onDraft} onBrowser={() => onSection("browser")} />;
+  if (section === "connectors") return <Connections request={request} onBack={onBack} onDraft={onDraft} onBrowser={() => onSection("browser")} />;
   if (section === "browser") return (
     <div className="flex min-h-0 flex-1 flex-col" data-section>
       <Bar onBack={onBack} text={t("Sign in to Telegram, marketplaces or Bitrix24 here, and the agent will keep working in these sessions.")}>
@@ -191,7 +191,7 @@ const action = "rounded-lg bg-[var(--panel-2)] px-3 py-1.5 text-sm hover:text-[v
 
 type ConnectionProps = { request: Request; onBack: () => void; onDraft: (text: string) => void; onBrowser: () => void };
 
-function ConnectionSettings(props: ConnectionProps) {
+function Connections({ request, onBack, onDraft, onBrowser }: ConnectionProps) {
   const [connections, setConnections] = useState<ConnectionCard[] | null | "loading" | "error">("loading");
   useEffect(() => {
     const controller = new AbortController();
@@ -203,29 +203,14 @@ function ConnectionSettings(props: ConnectionProps) {
     return () => controller.abort();
   }, []);
 
-  if (connections === null) return <Connections {...props} />;
-  return (
-    <Page title={t("Connections")} onBack={props.onBack}>
-      {connections === "loading" ? <p role="status">{t("loading…")}</p> :
-        connections === "error" ? <p role="alert">{t("Couldn't load connections.")}</p> :
-        connections.length === 0 ? <p>{t("No configured connections.")}</p> :
-        connections.map(({ title, description }, index) => (
-          <section key={index} className={card}>
-            <h2 className="font-semibold">{title}</h2>
-            {description && <p className="mt-1 text-sm text-[var(--muted)]">{description}</p>}
-          </section>
-        ))}
-    </Page>
-  );
-}
-
-function Connections({ request, onBack, onDraft, onBrowser }: ConnectionProps) {
   const [on, setOn] = useState<{ bot: boolean; bitrix: boolean } | null>(null);
+  const showSetup = connections === null;
   useEffect(() => {
+    if (!showSetup) return;
     const has = (dir: string, name: string) => request("fs/readDirectory", { path: dir }).then((r) => r.entries.some((e: any) => e.fileName === name)).catch(() => false);
     void Promise.all([has("/workspace/.opencomma", "notify.json"), has("/workspace/sources", "bitrix24")]).then(([bot, bitrix]) => setOn({ bot, bitrix }));
-  }, [request]);
-  const item = (title: string, about: string, state: boolean | null, children?: React.ReactNode) => (
+  }, [request, showSetup]);
+  const item = (title: string, about: string, state: boolean | null, children?: React.ReactNode) => showSetup && (
     <div className={card}>
       <div className="flex items-center gap-2">
         <b className="text-[15px]">{title}</b>
@@ -244,6 +229,15 @@ function Connections({ request, onBack, onDraft, onBrowser }: ConnectionProps) {
       {item(t("Telegram history"), t("In Telegram Desktop: Settings → Advanced → Export Telegram data, JSON format. Upload the result.json file."), null, <Upload request={request} kind="telegram" />)}
       {item("ChatGPT", t("In ChatGPT: Settings → Data controls → Export data. Upload conversations.json from the archive."), null, <Upload request={request} kind="chatgpt" />)}
       {item("Bitrix24", t("The server administrator sets an incoming webhook with access to chats (BITRIX24_WEBHOOK). New chats are picked up twice a day."), on && on.bitrix)}
+      {connections === "loading" && <p role="status">{t("loading…")}</p>}
+      {connections === "error" && <p role="alert">{t("Couldn't load additional connections.")}</p>}
+      {Array.isArray(connections) && (connections.length === 0 ? <p>{t("No additional connections.")}</p> :
+        connections.map(({ title, description }, index) => (
+          <section key={index} className={card}>
+            <h2 className="font-semibold">{title}</h2>
+            {description && <p className="mt-1 text-sm text-[var(--muted)]">{description}</p>}
+          </section>
+        )))}
     </Page>
   );
 }

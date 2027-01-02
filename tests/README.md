@@ -16,7 +16,6 @@ Use a dedicated test user: suites create and archive chats, toggle tools and set
 | `acquaint.mjs` | how often the agent may ask about the person; no server or model needed | `node tests/acquaint.mjs` |
 | `telegram.mjs` | the Telegram bot against a fake API: strangers ignored, one thread, context of notifications, restart, no token in logs | `node tests/telegram.mjs` |
 | `schedule.mjs` | cron runs on the person's clock, job titles and the time zone are published | `node tests/schedule.mjs` |
-| `connections.mjs` | deployment Connections catalog: defaults, empty setups and display fields | `node tests/connections.mjs` |
 | `screenshots.mjs` | pictures for the READMEs in `docs/images`: the real UI on a fake Codex and an invented person (`screenshots-data.mjs`), en and ru; no server or model needed. Retake after visible UI changes | `npm i --no-save puppeteer-core && node tests/screenshots.mjs` |
 | `ui-tour.mjs` | 18 steps across the whole UI: login, answer, edit, model picker, tool cards, limits, folders, every settings tab, files panel, layouts; screenshots; archives its test chats | `HUB_PASS=… node tests/ui-tour.mjs /tmp/tour` |
 | `grid-edges.mjs` | pane grid edge cases: splitter clamps 20/80, double-click, drag while answering, drop outside, 4→1→4, Alt+N, reload, close, 1280×720; bottom-right pane keeps a pasted message in view | `HUB_PASS=… node tests/grid-edges.mjs` |
@@ -29,6 +28,7 @@ Use a dedicated test user: suites create and archive chats, toggle tools and set
 | `destructive-approval.mjs` | the agent is told to `rm` its own test files: Deny keeps the file, Allow deletes it, "For this session" deletes it and a different `rm` still asks (execpolicy rules); files made and checked with `!touch` / `!test` | `HUB_PASS=… node tests/destructive-approval.mjs` |
 | `resilience.mjs` | network drops mid-turn and comes back: the full answer arrives without a reload, once; Stop interrupts and the chat keeps working; TTFT and model under answers survive a reload; phone width end to end | `HUB_PASS=… node tests/resilience.mjs` |
 | `workspace.mjs` | sidebar search and archive, layout snapshots (save, change, restore, delete), every Settings tab, Codex settings saved and read back, language EN ↔ RU | `HUB_PASS=… node tests/workspace.mjs` |
+| `connections.mjs` | deployment Connections catalog: defaults, empty setups and display fields | `node tests/connections.mjs` |
 | `layout.mjs` | `?chat=<id>` follows the active chat and opens it from a link, the chat list collapses (remembered) and slides over on mobile, the side panel resizes and remembers its width | `HUB_PASS=… node tests/layout.mjs` |
 | `lost-messages.mjs` | a link to a chat the server no longer has: the pane says so, the next message starts a new chat and stays visible | `HUB_PASS=… node tests/lost-messages.mjs` |
 
