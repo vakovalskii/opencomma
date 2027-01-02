@@ -7,6 +7,7 @@ import { ProxyTab } from "./settings";
 import { Icon, type IconName } from "./icons";
 import { Markdown } from "./markdown";
 import { BackButton, Page, card } from "./page";
+import { ConfiguredKarakeep } from "./configured-karakeep";
 
 export type Section = "notifications" | "jobs" | "space" | "browser" | "connectors" | "proxy";
 type Request = (method: string, params: unknown) => Promise<any>;
@@ -206,6 +207,7 @@ function Connections({ request, onBack, onDraft, onBrowser }: { request: Request
   );
   return (
     <Page title={t("Connections")} about={t("The more the agent sees, the more useful its briefs and suggestions are.")} onBack={onBack}>
+      <ConfiguredKarakeep />
       {item(t("Telegram bot"), t("News and reports come to Telegram, and you can write to the agent from there."), on && on.bot,
         on && !on.bot && <button onClick={() => onDraft(t("Connect a Telegram bot for notifications and chatting. What do you need from me?"))} className={action}>{t("Connect in chat")}</button>)}
       {item(t("Telegram chats"), t("Open web.telegram.org in the agent's browser and sign in with the QR code: the agent will read unread chats. It sends nothing on your behalf."), null,
